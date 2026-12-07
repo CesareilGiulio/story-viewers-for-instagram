@@ -1,113 +1,113 @@
 # Story Viewers & Followers Check for Instagram
 
-Estensione per Opera e Chrome che mostra chi ha visto le tue storie Instagram e, tra questi, chi non ti segue, chi non ricambia e chi non segui tu. Gira dentro instagram.com con l'accesso che hai già fatto nel browser: niente password, niente server. Lo storico resta nel browser.
+A Chrome and Opera extension that shows who viewed your Instagram stories, and which of those people don't follow you, don't follow back, or aren't followed by you.
 
-Non è affiliata a Instagram né a Meta.
+It runs inside instagram.com with the login you already have, so there's no password to enter and no server involved. Your history is kept in the browser.
 
-## Installazione
+Not affiliated with Instagram or Meta.
 
-1. Scarica la cartella dell'estensione (su GitHub: **Code → Download ZIP**, poi estrai) e mettila in un posto fisso, per esempio in Documenti. Opera la legge da lì, quindi dopo non va spostata né cancellata.
-2. Apri `opera://extensions`.
-3. Attiva **Modalità sviluppatore** (interruttore in alto a destra).
-4. Premi **Carica estensione non pacchettizzata** e scegli la cartella che contiene `manifest.json`.
-5. Apri instagram.com, o ricaricalo con F5 se era già aperto.
+## Install
 
-In basso a destra compare un pulsante con un occhio.
+The extension isn't on any store yet, so you load it from a folder.
 
-Opera a volte avvisa che hai estensioni in modalità sviluppatore: è normale. La modalità però deve restare attiva, altrimenti l'estensione si spegne.
+1. Download this repo (**Code → Download ZIP**) and unzip it somewhere it can stay, for example in Documents. The browser reads it from there, so don't move or delete it afterwards.
+2. Open `chrome://extensions` (or `opera://extensions`, `edge://extensions`, `brave://extensions`).
+3. Turn on **Developer mode**.
+4. Click **Load unpacked** and pick the folder that contains `manifest.json`.
+5. Open instagram.com, or reload it if it was already open.
 
-Gli stessi passaggi valgono per Chrome (`chrome://extensions`), Edge, Brave e Vivaldi.
+A round button with an eye shows up in the bottom right corner.
 
-## Uso
+Developer mode has to stay on, or the browser disables the extension. Opera may warn you about it; that's expected for extensions loaded from a folder.
 
-Il pulsante apre un pannello con due schede.
+## Use
 
-**Storie** elenca le tue storie:
+The button opens a panel with two tabs.
 
-- quelle ancora online;
-- quelle scadute da meno di 48 ore, per cui Instagram mostra ancora chi le ha viste;
-- quelle più vecchie, se le avevi analizzate prima.
+**Stories** lists your stories:
 
-Premi **Analizza** su una storia: l'estensione scarica tutti i visualizzatori. A metà puoi interrompere con **Annulla**. Alla fine li divide in tre gruppi:
+- the ones still online;
+- the ones that expired less than 48 hours ago, which Instagram still shows viewers for;
+- older ones, if you analyzed them in time.
 
-- **Non ti segue**: ha visto la storia ma non ti segue;
-- **Non ricambia**: lo segui, ma lui non segue te;
-- **Non lo segui**: ti segue, ma tu non segui lui.
+Click **Analyze** on a story to download all of its viewers. You can stop it with **Cancel**. When it's done, the viewers are split into three groups:
 
-Ogni lista si può filtrare per username o nome ed esportare in CSV (si apre in Excel).
+- **Don't follow you**: saw the story but don't follow you;
+- **Don't follow back**: you follow them, they don't follow you;
+- **You don't follow**: they follow you, you don't follow them.
 
-Se analizzi di nuovo la stessa storia, i nuovi visualizzatori si sommano a quelli già salvati.
+Each list can be searched by username or name and exported to CSV.
 
-**Storico** mette insieme tutte le storie analizzate e mostra quante ne ha viste ciascuno, per esempio 3/4. È il modo per capire chi guarda sempre.
+Analyzing the same story again adds new viewers to the ones already saved.
 
-Instagram mostra i visualizzatori solo per 48 ore dalla pubblicazione. Se vuoi tenerli, analizza la storia entro quel limite.
+**History** combines every story you've analyzed and shows how many each person saw, e.g. 3/4. That's where you see who watches all the time.
+
+Instagram only shows viewers for 48 hours after posting. If you want to keep them, analyze the story within that time.
+
+The panel is in English, or in Italian if Instagram is set to Italian.
 
 ## Privacy
 
-L'estensione parla solo con instagram.com, e solo quando la usi. Cookie e token li legge al momento della richiesta, come fa il sito, ma non li salva da nessuna parte.
+The extension only talks to instagram.com, and only when you use it. It reads cookies and tokens when it makes a request, like the site does, and never stores them.
 
-Nel browser (`chrome.storage.local`) salva, per ogni account, le storie analizzate e chi le ha viste: username, nome, foto e se vi seguite.
+What it saves, in `chrome.storage.local` and per Instagram account: the stories you analyzed and who viewed them (username, name, profile picture URL, and whether you follow each other).
 
-Per cancellare tutto:
-- dalla scheda Storico, con **Cancella storico**;
-- oppure rimuovendo l'estensione da `opera://extensions`.
+To delete it all, use **Clear history** in the History tab, or remove the extension.
 
-### Ritmo delle richieste
+### Request pace
 
-Le richieste sono poche e distanziate:
-- tra una pagina di visualizzatori e l'altra c'è una pausa casuale di 1-3 secondi;
-- l'elenco delle storie si ricarica al massimo ogni 5 minuti, a meno che tu non prema Aggiorna;
-- se Instagram chiede di rallentare, l'estensione aspetta 15 secondi, poi 30, 60 e così via, e dopo 5 tentativi si ferma.
+- There's a random 1-3 second pause between pages of viewers.
+- The story list reloads at most every 5 minutes, unless you click Refresh.
+- If Instagram asks to slow down, the extension waits 15 seconds, then 30, 60 and so on, and gives up after 5 tries.
 
-Resta il fatto che usa le API interne del sito web, non un servizio ufficiale. I termini di Instagram non prevedono strumenti del genere, quindi non esagerare.
+This uses the website's internal API, not an official one. Instagram's terms don't allow tools like this, so use it sparingly and at your own risk.
 
-## Aggiornare
+## Updating
 
-Se cambi i file:
-1. premi l'icona di ricarica sulla scheda dell'estensione in `opera://extensions`;
-2. ricarica Instagram con F5.
+After changing the files, click the reload icon on the extension's card in `chrome://extensions`, then reload Instagram. Your history stays.
 
-Lo storico non si perde.
+## Troubleshooting
 
-## Se qualcosa non va
+**The button doesn't show up.** Reload the page. If it's still missing, check that the extension is enabled. It only runs on www.instagram.com.
 
-**Il pulsante non compare.** Ricarica la pagina. Se ancora non c'è, controlla in `opera://extensions` che l'estensione sia attiva. Funziona solo su www.instagram.com.
+**"You're not logged in to Instagram" or "Session expired".** Log in again and reload the page.
 
-**«Non sei collegato a Instagram» o «Sessione scaduta».** Rifai l'accesso e ricarica la pagina.
+**"Instagram is asking to slow down".** The extension retries by itself. If it stops, wait a few minutes.
 
-**«Instagram chiede di rallentare».** L'estensione riprova da sola. Se si ferma, aspetta qualche minuto.
+**An expired story can't be analyzed.** The 48 hours are over. Whatever you saved before is still there.
 
-**Una storia scaduta non si analizza più.** Sono passate le 48 ore. Restano i dati salvati, se ce ne sono.
+**Some profile pictures show just a letter.** Instagram's picture links expire. Everything else is fine.
 
-**Alcune foto profilo mostrano solo l'iniziale.** I link delle foto di Instagram scadono. Il resto è giusto.
+**"Instagram rejected the request" or "Unexpected response".** Reload first. If it keeps happening, Instagram probably changed something, most likely the `docId` of the stories query in [`src/config.js`](src/config.js). How responses are read is in [`src/api.js`](src/api.js).
 
-**Errori tipo «Instagram ha rifiutato la richiesta» o «Risposta inattesa».** Prima prova con F5. Se l'errore resta, probabilmente Instagram ha cambiato qualcosa. Di solito cambia il `docId` della query delle storie, in [`src/config.js`](src/config.js); il modo in cui vengono lette le risposte sta in [`src/api.js`](src/api.js).
+To find the new values there's [`tools/ig-recorder.js`](tools/ig-recorder.js):
 
-Per trovare i valori nuovi c'è [`strumenti/ig-recorder.js`](strumenti/ig-recorder.js):
-1. apri instagram.com, premi F12 e vai in Console;
-2. incolla il file (la prima volta Opera chiede di scrivere `allow pasting`);
-3. segui i passi del pannello;
-4. scarica il report.
+1. open instagram.com, press F12 and go to Console;
+2. paste the file (the first time, Chrome asks you to type `allow pasting`);
+3. follow the steps in its panel;
+4. download the report.
 
-Il report è anonimizzato: niente cookie, token, username o nomi. Gli endpoint che funzionano oggi sono descritti in [`strumenti/ENDPOINTS.md`](strumenti/ENDPOINTS.md).
+The report is anonymized: no cookies, tokens, usernames or names. You can attach it to an issue. The endpoints that work today are described in [`tools/ENDPOINTS.md`](tools/ENDPOINTS.md).
 
-## File
+## Files
 
 ```
 manifest.json
+_locales/            store name and description (en, it)
 icons/
-src/config.js        endpoint e tempi (la prima cosa da guardare se Instagram cambia)
-src/api.js           tutte le chiamate a Instagram
-src/analysis.js      gruppi e frequenze
-src/storage.js       storico
-src/util/            richieste HTTP, CSV
-src/ui/              pannello
-src/main.js          avvio
-strumenti/           registratore e note, non caricati dall'estensione
+src/config.js        endpoints and timings (first place to look when Instagram changes)
+src/i18n.js          panel text in English and Italian
+src/api.js           every call to Instagram
+src/analysis.js      groups and counts
+src/storage.js       history
+src/util/            HTTP requests, CSV
+src/ui/              panel
+src/main.js          entry point
+tools/               recorder and endpoint notes, not loaded by the extension
 ```
 
-È JavaScript semplice, senza dipendenze né build.
+Plain JavaScript, no dependencies, no build step.
 
-## Licenza
+## License
 
-MIT, vedi [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).

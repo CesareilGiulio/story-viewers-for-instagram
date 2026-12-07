@@ -1,9 +1,9 @@
-# esportazioni e report generati usando l'estensione: possono contenere dati personali
+# exports and recorder reports may contain personal data
 *.csv
 story-viewers-endpoint-*.json
 story-insights-endpoint-*.json
 
-# pacchetti per gli store
+# store packages and signing keys
 *.zip
 *.crx
 *.pem

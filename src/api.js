@@ -1,33 +1,29 @@
-/*
- * Story Viewers — API interna di Instagram.
- * E' l'UNICO file che conosce endpoint e formato delle risposte: il resto
- * dell'estensione lavora solo sugli oggetti normalizzati restituiti qui.
- *
- *   Story  = { pk, takenAt, expiringAt, mediaType, viewerCount, thumbnail }
- *   Viewer = { pk, username, fullName, profilePicUrl, isPrivate, isVerified,
- *              following, followedBy, hasLiked }
- *            following  = lo segui tu        (null se Instagram non lo dice)
- *            followedBy = ti segue           (null se Instagram non lo dice)
- */
+// The only file that knows Instagram's endpoints and response shapes.
+// Everything else works on these objects:
+//   Story  { pk, takenAt, expiringAt, mediaType, viewerCount, thumbnail }
+//   Viewer { pk, username, fullName, profilePicUrl, isPrivate, isVerified,
+//            following, followedBy, hasLiked }
+// following = you follow them, followedBy = they follow you (null if unknown).
 (function (SI) {
   'use strict';
 
   const C = SI.config;
+  const t = SI.t;
   const { IgError, igFetch, pageToken, jazoest, randomPause, readCookie } = SI.http;
 
   function getMyUserId() {
     const id = readCookie('ds_user_id');
-    if (!id) throw new IgError('Non risulti collegato a Instagram.');
+    if (!id) throw new IgError(t('notLoggedIn'));
     return id;
   }
 
   function requirePageToken(name) {
-    const t = pageToken(name);
-    if (!t) throw new IgError('Ricarica la pagina (F5) e riprova.');
-    return t;
+    const token = pageToken(name);
+    if (!token) throw new IgError(t('reloadPage'));
+    return token;
   }
 
-  /** Le mie storie attive, dalla piu' recente. */
+  // Your active stories, newest first.
   async function getMyStories({ signal } = {}) {
     const me = getMyUserId();
     const q = C.storiesQuery;
@@ -49,7 +45,7 @@
       },
     });
     const root = json.data && json.data.xdt_api__v1__feed__reels_media;
-    if (!root) throw new IgError('Risposta inattesa da Instagram per l\'elenco delle storie: forse e\' cambiato qualcosa (vedi config.js).');
+    if (!root) throw new IgError(t('unexpectedStories'));
     return (root.reels_media || [])
       .flatMap((reel) => reel.items || [])
       .filter((it) => it && it.pk && it.taken_at)
@@ -65,7 +61,7 @@
       pk: String(it.pk),
       takenAt,
       expiringAt: Number(it.expiring_at) || takenAt + C.storyLifetimeSec,
-      mediaType: it.media_type === 2 ? 'video' : 'foto',
+      mediaType: it.media_type === 2 ? 'video' : 'photo',
       viewerCount: typeof it.viewer_count === 'number' ? it.viewer_count : null,
       thumbnail: smallest && smallest.url ? smallest.url : null,
     };
@@ -87,12 +83,9 @@
     };
   }
 
-  /**
-   * Tutti i visualizzatori di una storia (meno di 48 h).
-   * Prima prova la GET senza token; se Instagram la rifiuta alla prima pagina
-   * passa alla POST con fb_dtsg, la stessa che usa il sito.
-   * @returns {Promise<{viewers: Viewer[], total: number|null}>}
-   */
+  // All viewers of a story (under 48 h old). Tries a plain GET first; if Instagram
+  // refuses the first page, switches to the POST with fb_dtsg that the website uses.
+  // Returns { viewers, total }.
   async function getStoryViewers(mediaPk, { signal, onProgress, onWait } = {}) {
     const path = C.storyViewersPath(mediaPk);
     const byPk = new Map();

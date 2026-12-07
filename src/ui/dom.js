@@ -1,7 +1,4 @@
-/*
- * Story Viewers — piccoli strumenti per costruire il DOM senza innerHTML
- * (i testi arrivano da Instagram: niente HTML interpretato, niente rischi di iniezione).
- */
+// Small DOM helpers. No innerHTML anywhere: names and text come from Instagram.
 (function (SI) {
   'use strict';
 
@@ -15,7 +12,7 @@
     return el;
   }
 
-  /** h('div', { class: 'x', onclick: fn, text: 'ciao' }, ...figli) */
+  // h('div', { class: 'x', onclick: fn, text: 'hi' }, ...children)
   function h(tag, props, ...children) {
     const el = document.createElement(tag);
     if (props) {
@@ -67,24 +64,25 @@
     return svg;
   }
 
-  const dtf = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const t = SI.t;
+  const dtf = new Intl.DateTimeFormat(SI.i18n.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const fmt = {
     dateTime: (sec) => dtf.format(new Date(sec * 1000)),
-    fileDate(sec) { // ora locale, es. 20261207-2117
+    fileDate(sec) { // local time, e.g. 20261207-2117
       const d = new Date(sec * 1000);
       const p = (n) => String(n).padStart(2, '0');
       return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
     },
     duration(sec) {
       const a = Math.max(0, Math.abs(sec));
-      if (a < 3600) return `${Math.max(1, Math.round(a / 60))} min`;
-      if (a < 86400) return `${Math.round(a / 3600)} h`;
-      return `${Math.round(a / 86400)} g`;
+      if (a < 3600) return `${Math.max(1, Math.round(a / 60))} ${t('unitMin')}`;
+      if (a < 86400) return `${Math.round(a / 3600)} ${t('unitHour')}`;
+      return `${Math.round(a / 86400)} ${t('unitDay')}`;
     },
     relative(sec) {
       const d = sec - Date.now() / 1000;
-      if (Math.abs(d) < 60) return 'adesso';
-      return d > 0 ? `tra ${fmt.duration(d)}` : `${fmt.duration(d)} fa`;
+      if (Math.abs(d) < 60) return t('now');
+      return d > 0 ? t('inTime', { d: fmt.duration(d) }) : t('ago', { d: fmt.duration(d) });
     },
   };
 

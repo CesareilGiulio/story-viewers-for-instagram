@@ -1,87 +1,78 @@
-/*
- * Story Viewers — Registratore endpoint (Fase 1)
- * ------------------------------------------------------------------
- * Da incollare nella console di DevTools su https://www.instagram.com/
- *
- * Fasi 1-5: osserva (senza inviare richieste proprie) le chiamate API che
- * Instagram fa mentre usi il sito. Fase 6: prova da sola, in sola lettura,
- * gli endpoint candidati di storie, archivio e visualizzatori.
- * Tutto viene ANONIMIZZATO nel momento della cattura e finisce in un report
- * JSON da passare a Claude.
- *
- * Nel report NON finiscono mai:
- *  - cookie, token CSRF, fb_dtsg, lsd, jazoest e simili   -> <REDATTO> / <COOKIE:nome>
- *  - username                                              -> <utente_N> (coerenti)
- *  - nomi, biografie, didascalie, testi                    -> <testo N car.>
- *  - URL (foto profilo, media)                             -> <URL host>
- *  - identificativi numerici                               -> <ID_N·cifre> (coerenti), il tuo e' <MIO_ID>
- * I dati grezzi non vengono conservati: in memoria resta solo la versione anonima.
- * Nulla esce dal browser finche' non premi "Scarica report" o "Copia".
- */
+// Endpoint recorder for Story Viewers.
+// Paste it into the DevTools console on https://www.instagram.com/
+//
+// Steps 1-5 only watch the API calls Instagram makes while you use the site.
+// Step 6 tries a few read-only story, archive and viewer endpoints by itself.
+// Everything is anonymized as it is captured and ends up in a JSON report.
+//
+// The report never contains:
+//  - cookies, CSRF token, fb_dtsg, lsd, jazoest and similar  -> <REDACTED> / <COOKIE:name>
+//  - usernames                                               -> <user_N> (consistent)
+//  - names, bios, captions, any text                         -> <text N chars>
+//  - URLs (profile pictures, media)                          -> <URL host>
+//  - numeric ids                                             -> <ID_N·digits> (consistent), yours is <MY_ID>
+// Raw data is never kept: only the anonymized version stays in memory.
+// Nothing leaves the browser until you press "Download report" or "Copy".
 (() => {
   'use strict';
 
   if (window.__igrec) {
     window.__igrec.show();
-    console.info('[registratore] gia\' attivo: pannello riaperto.');
+    console.info('[recorder] already running, panel reopened.');
     return;
   }
 
-  // ------------------------------------------------------------------
-  // Configurazione
-  // ------------------------------------------------------------------
+  // ---- settings
   const VERSION = '1.2.0';
-  const MAX_ARRAY_ITEMS = 2;       // elementi di esempio tenuti per ogni lista
+  const MAX_ARRAY_ITEMS = 2;       // sample items kept per list
   const MAX_DEPTH = 14;
   const MAX_STRING = 80;
-  const MAX_SAMPLES_PER_STEP = 2;  // esempi per endpoint e per fase (pagina 1 e 2)
+  const MAX_SAMPLES_PER_STEP = 2;  // samples per endpoint and step (pages 1 and 2)
   const MAX_SAMPLES_TOTAL = 6;
   const MAX_ENDPOINTS = 250;
 
   const STEPS = [
-    { id: 'profilo', label: 'Profilo',
-      hint: 'Clicca "Profilo" nella barra laterale di Instagram e aspetta che la pagina carichi. Se sei gia\' sul profilo, vai prima su Home e poi torna su Profilo.' },
-    { id: 'storie', label: 'Storie',
-      hint: 'Sul tuo profilo clicca la tua foto (quella con l\'anello colorato) per aprire la tua storia attiva. Se hai piu\' storie, passa alla seconda.' },
-    { id: 'visualizzatori', label: 'Visualizzatori',
-      hint: 'Con la tua storia aperta clicca sul contatore delle visualizzazioni ("Visualizzata da", in basso) e scorri la lista fino in fondo.' },
-    { id: 'follower', label: 'Follower',
-      hint: 'Chiudi la storia (Esc). Sul tuo profilo clicca "follower" e scorri la lista finche\' carica nuovi nomi almeno 2-3 volte.' },
-    { id: 'seguiti', label: 'Seguiti',
-      hint: 'Chiudi la lista. Clicca "seguiti" e scorri finche\' carica nuovi nomi almeno 2-3 volte. Poi premi "Scarica report".' },
-    { id: 'sonda', label: 'Sonda automatica',
-      hint: 'Sonda in corso: lo script prova da solo gli endpoint di storie, archivio e visualizzatori (8-12 richieste con pause di 1,5-3 s, circa 40 secondi). Aspetta il messaggio "Sonda finita", poi premi "Scarica report".' },
+    { id: 'profile', label: 'Profile',
+      hint: 'Click "Profile" in the Instagram sidebar and wait for the page to load. If you are already there, go to Home first and come back.' },
+    { id: 'stories', label: 'Stories',
+      hint: 'On your profile, click your picture (the one with the colored ring) to open your active story. If you have more than one, move to the second.' },
+    { id: 'viewers', label: 'Viewers',
+      hint: 'With your story open, click the view count ("Seen by", at the bottom) and scroll the list to the end.' },
+    { id: 'followers', label: 'Followers',
+      hint: 'Close the story (Esc). On your profile click "followers" and scroll until new names load at least 2-3 times.' },
+    { id: 'following', label: 'Following',
+      hint: 'Close the list. Click "following" and scroll until new names load at least 2-3 times. Then press "Download report".' },
+    { id: 'probe', label: 'Automatic probe',
+      hint: 'Probe running: the script tries the story, archive and viewer endpoints by itself (8-12 requests with 1.5-3 s pauses, about 40 seconds). Wait for "Probe finished", then press "Download report".' },
   ];
 
   const INTERESTING_PATH = /^\/(api\/v1\/|graphql(\/|$)|api\/graphql(\/|$))/;
   const NOISE_PATH = /(logging|\/ajax\/|falco|\/bz\/?$)/i;
 
-  // chiavi il cui valore viene sempre cancellato
-  // (i parametri __a, __user, __comet_req, __d, dpr... restano visibili: non sono segreti e servono a capire cosa e' obbligatorio)
+  // keys whose value is always removed
+  // (__a, __user, __comet_req, __d, dpr... stay visible: not secret, and useful to see what is required)
   const BLOCK_KEY = /^(fb_dtsg|fb_dtsg_ag|lsd|jazoest|cookie|set-cookie|authorization|__dyn|__csr|__hs|__hsi|__s|__hsdp|__hblp|__sjsp)$|password|session|csrf|token|claim|nonce/i;
-  // chiavi il cui valore serve intatto per ricostruire le chiamate
+  // keys whose value is needed as-is to rebuild the calls
   const KEEP_KEY = /^(doc_id|query_hash|query_id|fb_api_req_friendly_name|fb_api_caller_class|app_id|server_timestamps|count|first|last|search_surface|include_reel|fetch_mutual|surface)$/i;
-  // header di cui teniamo il valore (gli altri: <REDATTO>)
+  // headers whose value is kept (the others become <REDACTED>)
   const SAFE_HEADERS = new Set(['x-ig-app-id', 'x-asbd-id', 'x-requested-with', 'x-fb-friendly-name',
     'x-instagram-ajax', 'x-bloks-version-id', 'x-root-field-name', 'content-type', 'accept',
     'x-ig-max-touch-points', 'x-fb-request-analytics-tags']);
-  // testi personali
+  // personal text
   const TEXT_KEY = /(full_name|^name$|biograph|^bio$|^text$|caption|title|context|description|email|phone|address|city|zip)/i;
-  // chiavi che contengono identificativi numerici
+  // keys holding numeric ids
   const ID_KEY = /^(id|pk|fbid)$|(_id|_pk|_fbid|fbid_v2|strong_id__)$/i;
-  // chiavi utili a capire la paginazione
+  // keys that help understand pagination
   const PAG_KEY = /(cursor|max_id|min_id|has_next|has_more|has_previous|more_available|page_info|big_list|^next_|page_size|^count$|_count$|^total|paging|end_of)/i;
-  // parole usate nei segnaposto: non vanno trattate come username
-  const PLACEHOLDER_WORDS = /^(testo|utente|cursore|redatto|url|cookie|mio_id|len|car|inizio|elementi|totale|nessun|corpo|binario|risposta)$/i;
+  // words used in placeholders, not to be taken for usernames
+  const PLACEHOLDER_WORDS = /^(text|user|cursor|redacted|url|cookie|my_id|len|chars|start|items|total|none|body|binary|response|string|name|part)$/i;
 
-  // ------------------------------------------------------------------
-  // Stato (solo dati gia' anonimizzati, piu' le mappe di sostituzione)
-  // ------------------------------------------------------------------
+  // ---- state (only anonymized data, plus the replacement maps)
   let currentStep = null;
   const endpoints = new Map();
   const capturedPaths = new Set();
   const perfSeen = new Map();
-  const stepCounts = { libero: 0 };
+  const stepCounts = { none: 0 };
   STEPS.forEach((s) => { stepCounts[s.id] = 0; });
   let appIdSeen = null;
   let asbdSeen = null;
@@ -99,9 +90,9 @@
     try { return decodeURIComponent(m[1]); } catch { return m[1]; }
   }
   const ownId = readCookie('ds_user_id');
-  if (ownId) idMap.set(ownId, '<MIO_ID>');
+  if (ownId) idMap.set(ownId, '<MY_ID>');
 
-  // valori dei cookie leggibili: servono solo per cancellarli se compaiono nei dati
+  // readable cookie values, kept only to strip them if they show up in the data
   function currentSecrets() {
     const out = [];
     for (const part of document.cookie.split(';')) {
@@ -111,14 +102,12 @@
       const v = part.slice(i + 1).trim();
       if (n === 'ds_user_id' || !v || v.length < 8) continue;
       out.push([n, v]);
-      try { const d = decodeURIComponent(v); if (d !== v) out.push([n, d]); } catch { /* ignora */ }
+      try { const d = decodeURIComponent(v); if (d !== v) out.push([n, d]); } catch { /* ignore */ }
     }
     return out;
   }
 
-  // ------------------------------------------------------------------
-  // Anonimizzazione
-  // ------------------------------------------------------------------
+  // ---- anonymization
   function anonId(m) {
     m = String(m);
     if (!idMap.has(m)) idMap.set(m, `<ID_${++idSeq}·${m.length}>`);
@@ -126,7 +115,7 @@
   }
   function anonUser(u) {
     u = String(u);
-    if (!userMap.has(u)) userMap.set(u, `<utente_${++userSeq}>`);
+    if (!userMap.has(u)) userMap.set(u, `<user_${++userSeq}>`);
     return userMap.get(u);
   }
   function stripSecrets(s) {
@@ -139,19 +128,19 @@
 
   function ss(key, s) {
     const k = String(key || '');
-    if (BLOCK_KEY.test(k) && !/(page|cursor)/i.test(k)) return '<REDATTO>';
+    if (BLOCK_KEY.test(k) && !/(page|cursor)/i.test(k)) return '<REDACTED>';
     if (KEEP_KEY.test(k)) return stripSecrets(s);
     if (/^(username|.*_username)$/i.test(k)) return anonUser(s);
-    if (TEXT_KEY.test(k)) return s ? `<testo ${s.length} car.>` : '';
+    if (TEXT_KEY.test(k)) return s ? `<text ${s.length} chars>` : '';
     const t = s.trim();
     if ((t.startsWith('{') || t.startsWith('[')) && t.length < 50000) {
-      try { return { '<stringa JSON>': sv(k, JSON.parse(t), 1) }; } catch { /* non e' JSON */ }
+      try { return { '<JSON string>': sv(k, JSON.parse(t), 1) }; } catch { /* not JSON */ }
     }
     if (/^https?:\/\//i.test(t)) {
       try { return `<URL ${new URL(t).host}>`; } catch { return '<URL>'; }
     }
     if (PAG_KEY.test(k) && s.length > 12) {
-      return `<cursore len=${s.length} inizio="${scrub(s.slice(0, 12))}…">`;
+      return `<cursor len=${s.length} start="${scrub(s.slice(0, 12))}…">`;
     }
     let r = scrub(s);
     if (r.length > MAX_STRING) r = r.slice(0, MAX_STRING) + `…(len ${s.length})`;
@@ -167,11 +156,11 @@
     if (typeof v === 'string') return ss(key, v);
     if (Array.isArray(v)) {
       const out = v.slice(0, MAX_ARRAY_ITEMS).map((x) => sv(key, x, depth + 1));
-      if (v.length > MAX_ARRAY_ITEMS) out.push(`…(+${v.length - MAX_ARRAY_ITEMS} elementi, totale ${v.length})`);
+      if (v.length > MAX_ARRAY_ITEMS) out.push(`…(+${v.length - MAX_ARRAY_ITEMS} items, ${v.length} total)`);
       return out;
     }
     if (typeof v === 'object') {
-      if (depth > MAX_DEPTH) return '…(troppo profondo)';
+      if (depth > MAX_DEPTH) return '…(too deep)';
       const o = {};
       for (const [k, x] of Object.entries(v)) o[scrub(k)] = sv(k, x, depth + 1);
       return o;
@@ -191,36 +180,36 @@
       const t = body.trim();
       if (t.startsWith('{') || t.startsWith('[')) { try { return sv('', JSON.parse(t)); } catch { /* no */ } }
       if (t.includes('=')) return sanitizeParams(new URLSearchParams(t));
-      return `<corpo testo ${t.length} car.>`;
+      return `<text body ${t.length} chars>`;
     }
     if (typeof URLSearchParams !== 'undefined' && body instanceof URLSearchParams) return sanitizeParams(body);
     if (typeof FormData !== 'undefined' && body instanceof FormData) return sanitizeParams(body);
-    if (typeof Blob !== 'undefined' && body instanceof Blob) return `<Blob ${body.size} byte>`;
-    if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) return '<binario>';
-    return `<corpo ${Object.prototype.toString.call(body)}>`;
+    if (typeof Blob !== 'undefined' && body instanceof Blob) return `<Blob ${body.size} bytes>`;
+    if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) return '<binary>';
+    return `<body ${Object.prototype.toString.call(body)}>`;
   }
 
   function sanitizeHeaders(h) {
     const o = {};
     for (const [k, v] of Object.entries(h || {})) {
       const kl = k.toLowerCase();
-      o[kl] = SAFE_HEADERS.has(kl) ? String(v) : '<REDATTO>';
+      o[kl] = SAFE_HEADERS.has(kl) ? String(v) : '<REDACTED>';
     }
     return o;
   }
 
   function parseResponse(text) {
-    if (text == null) return { note: '<nessun corpo>' };
+    if (text == null) return { note: '<no body>' };
     const t = String(text).replace(/^\s*for\s*\(;;\);/, '');
-    try { return { json: JSON.parse(t) }; } catch { /* prova multi-JSON */ }
+    try { return { json: JSON.parse(t) }; } catch { /* try multi-JSON */ }
     const lines = t.split('\n').map((l) => l.trim()).filter(Boolean);
     if (lines.length > 1) {
-      try { return { json: Object.fromEntries(lines.map((l, i) => [`parte_${i + 1}`, JSON.parse(l)])) }; } catch { /* no */ }
+      try { return { json: Object.fromEntries(lines.map((l, i) => [`part_${i + 1}`, JSON.parse(l)])) }; } catch { /* no */ }
     }
-    return { note: `<risposta non JSON, ${t.length} caratteri>` };
+    return { note: `<not JSON, ${t.length} chars>` };
   }
 
-  // raccoglie username e nomi visti (servono per il controllo finale anti-fuga)
+  // collects usernames and names seen (used by the final leak check)
   function collectNames(v, depth = 0) {
     if (depth > 24 || !v || typeof v !== 'object') return;
     if (Array.isArray(v)) { for (const x of v) collectNames(x, depth + 1); return; }
@@ -232,7 +221,7 @@
     }
   }
 
-  // struttura: campi di paginazione e liste trovate nella risposta
+  // structure: pagination fields and lists found in the response
   function summarize(obj) {
     const pagination = {};
     const arrays = [];
@@ -241,7 +230,7 @@
       if (Array.isArray(v)) {
         const first = v.find((x) => x && typeof x === 'object' && !Array.isArray(x));
         if (v.length && first && arrays.length < 40) {
-          arrays.push({ percorso: path || '(radice)', lunghezza: v.length, chiaviElemento: Object.keys(first).slice(0, 60).map(scrub) });
+          arrays.push({ path: path || '(root)', length: v.length, itemKeys: Object.keys(first).slice(0, 60).map(scrub) });
         }
         if (first) walk(first, `${path}[0]`, depth + 1);
         return;
@@ -252,28 +241,26 @@
         walk(x, p, depth + 1);
       }
     })(obj, '', 0);
-    return { paginazione: pagination, liste: arrays };
+    return { pagination, lists: arrays };
   }
 
   function classify(u, friendly, summary) {
     const tags = new Set();
     const hay = `${u.pathname} ${friendly || ''}`.toLowerCase();
-    if (/viewer|seen/.test(hay)) tags.add('visualizzatori?');
-    if (/follower/.test(hay)) tags.add('follower?');
-    if (/following/.test(hay)) tags.add('seguiti?');
-    if (/reel|stor(y|ies)|highlight/.test(hay)) tags.add('storie?');
-    if (/profile|user_?info|current_user/.test(hay)) tags.add('profilo?');
-    for (const a of (summary ? summary.liste : [])) {
-      const ks = `,${a.chiaviElemento.join(',')},`;
-      if (/,(username|user|node),/.test(ks)) tags.add(`lista: ${a.percorso}`);
-      if (/,taken_at,/.test(ks) && /,(media_type|expiring_at),/.test(ks)) tags.add(`media/storie: ${a.percorso}`);
+    if (/viewer|seen/.test(hay)) tags.add('viewers?');
+    if (/follower/.test(hay)) tags.add('followers?');
+    if (/following/.test(hay)) tags.add('following?');
+    if (/reel|stor(y|ies)|highlight/.test(hay)) tags.add('stories?');
+    if (/profile|user_?info|current_user/.test(hay)) tags.add('profile?');
+    for (const a of (summary ? summary.lists : [])) {
+      const ks = `,${a.itemKeys.join(',')},`;
+      if (/,(username|user|node),/.test(ks)) tags.add(`list: ${a.path}`);
+      if (/,taken_at,/.test(ks) && /,(media_type|expiring_at),/.test(ks)) tags.add(`media/stories: ${a.path}`);
     }
     return tags;
   }
 
-  // ------------------------------------------------------------------
-  // Registrazione
-  // ------------------------------------------------------------------
+  // ---- recording
   function normPath(u) { return u.host + u.pathname.replace(/\d{4,}/g, '{n}'); }
 
   function isInteresting(url) {
@@ -288,7 +275,7 @@
     try {
       SECRETS = currentSecrets();
       const u = new URL(meta.url, location.href);
-      const step = meta.step || 'libero';
+      const step = meta.step || 'none';
       if (!meta.probe) inspectRaw(meta, u);
       const headers = sanitizeHeaders(meta.headers);
       const query = sanitizeParams(u.searchParams);
@@ -308,28 +295,28 @@
       let ep = endpoints.get(sig);
       if (!ep) {
         if (endpoints.size >= MAX_ENDPOINTS) return;
-        ep = { firma: sig, metodo: method, host: u.host, percorso: scrub(u.pathname), friendlyName: friendly,
-          docId, queryHash, chiamatePerFase: {}, chiamate: 0, etichette: new Set(), esempi: [] };
+        ep = { signature: sig, method: method, host: u.host, path: scrub(u.pathname), friendlyName: friendly,
+          docId, queryHash, callsByStep: {}, calls: 0, tags: new Set(), samples: [] };
         endpoints.set(sig, ep);
       }
-      ep.chiamate++;
-      ep.chiamatePerFase[step] = (ep.chiamatePerFase[step] || 0) + 1;
-      classify(u, friendly, summary).forEach((t) => ep.etichette.add(t));
+      ep.calls++;
+      ep.callsByStep[step] = (ep.callsByStep[step] || 0) + 1;
+      classify(u, friendly, summary).forEach((t) => ep.tags.add(t));
 
-      const sameStep = ep.esempi.filter((s) => s.fase === step).length;
-      if (sameStep < MAX_SAMPLES_PER_STEP && ep.esempi.length < MAX_SAMPLES_TOTAL) {
-        ep.esempi.push({
-          fase: step,
-          stato: status,
-          percorso: scrub(u.pathname),
+      const sameStep = ep.samples.filter((s) => s.step === step).length;
+      if (sameStep < MAX_SAMPLES_PER_STEP && ep.samples.length < MAX_SAMPLES_TOTAL) {
+        ep.samples.push({
+          step: step,
+          status: status,
+          path: scrub(u.pathname),
           query,
-          header: headers,
-          corpo: body,
-          chiaviPrincipali: parsed.json && typeof parsed.json === 'object' && !Array.isArray(parsed.json)
+          headers,
+          body: body,
+          topKeys: parsed.json && typeof parsed.json === 'object' && !Array.isArray(parsed.json)
             ? Object.keys(parsed.json).slice(0, 60).map(scrub) : null,
-          paginazione: summary ? summary.paginazione : null,
-          liste: summary ? summary.liste : null,
-          risposta: parsed.json !== undefined ? sv('', parsed.json) : parsed.note,
+          pagination: summary ? summary.pagination : null,
+          lists: summary ? summary.lists : null,
+          response: parsed.json !== undefined ? sv('', parsed.json) : parsed.note,
         });
       }
 
@@ -339,7 +326,7 @@
       if (headers['x-asbd-id']) asbdSeen = headers['x-asbd-id'];
       refresh();
     } catch (e) {
-      console.warn('[registratore] errore interno ignorato:', e && e.message);
+      console.warn('[recorder] internal error ignored:', e && e.message);
     }
   }
 
@@ -350,11 +337,11 @@
   const origSetHeader = XP.setRequestHeader;
 
   XP.open = function (method, url) {
-    try { this.__igrecMeta = { method, url: String(url), headers: {} }; } catch { /* ignora */ }
+    try { this.__igrecMeta = { method, url: String(url), headers: {} }; } catch { /* ignore */ }
     return origOpen.apply(this, arguments);
   };
   XP.setRequestHeader = function (name, value) {
-    try { if (this.__igrecMeta) this.__igrecMeta.headers[name] = value; } catch { /* ignora */ }
+    try { if (this.__igrecMeta) this.__igrecMeta.headers[name] = value; } catch { /* ignore */ }
     return origSetHeader.apply(this, arguments);
   };
   XP.send = function (body) {
@@ -374,7 +361,7 @@
           record(meta, xhr.status, text);
         });
       }
-    } catch { /* ignora */ }
+    } catch { /* ignore */ }
     return origSend.apply(this, arguments);
   };
 
@@ -389,7 +376,7 @@
         const headers = {};
         try {
           new Headers((init && init.headers) || (req && req.headers) || undefined).forEach((v, k) => { headers[k] = v; });
-        } catch { /* ignora */ }
+        } catch { /* ignore */ }
         const method = String((init && init.method) || (req && req.method) || 'GET').toUpperCase();
         const hasInitBody = !!init && init.body !== undefined && init.body !== null;
         meta = {
@@ -406,13 +393,13 @@
       p.then((res) => {
         res.clone().text()
           .then(async (t) => { if (meta.bodyPromise) meta.body = await meta.bodyPromise; record(meta, res.status, t); })
-          .catch(() => { /* ignora */ });
-      }).catch(() => { /* ignora */ });
+          .catch(() => { /* ignore */ });
+      }).catch(() => { /* ignore */ });
     }
     return p;
   };
 
-  // ---- diagnostica: richieste viste dal browser ma non intercettate
+  // ---- diagnostics: requests the browser saw but the hooks missed
   let perfObs = null;
   try {
     perfObs = new PerformanceObserver((list) => {
@@ -426,17 +413,15 @@
     perfObs.observe({ type: 'resource', buffered: false });
   } catch { perfObs = null; }
 
-  // ------------------------------------------------------------------
-  // Report
-  // ------------------------------------------------------------------
+  // ---- report
   function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 
   function finalScrub(v, userRe, names) {
     if (typeof v === 'string') {
       if (/^<[^>]*>$/.test(v)) return v;
       let s = stripSecrets(v);
-      if (userRe) s = s.replace(userRe, (m) => userMap.get(m) || userMap.get(m.toLowerCase()) || '<utente>');
-      for (const n of names) if (s.includes(n)) s = s.split(n).join('<nome>');
+      if (userRe) s = s.replace(userRe, (m) => userMap.get(m) || userMap.get(m.toLowerCase()) || '<user>');
+      for (const n of names) if (s.includes(n)) s = s.split(n).join('<name>');
       return s;
     }
     if (Array.isArray(v)) return v.map((x) => finalScrub(x, userRe, names));
@@ -456,43 +441,43 @@
       : null;
     const names = [...knownNames];
     const order = (ep) => {
-      const idx = Object.keys(ep.chiamatePerFase).map((s) => STEPS.findIndex((x) => x.id === s)).filter((i) => i >= 0);
+      const idx = Object.keys(ep.callsByStep).map((s) => STEPS.findIndex((x) => x.id === s)).filter((i) => i >= 0);
       return idx.length ? Math.min(...idx) : 99;
     };
     const eps = [...endpoints.values()]
-      .sort((a, b) => order(a) - order(b) || b.chiamate - a.chiamate)
+      .sort((a, b) => order(a) - order(b) || b.calls - a.calls)
       .map((ep) => ({
         ...ep,
-        etichette: [...ep.etichette],
-        esempi: ep.esempi.map((s) => ({ ...s, risposta: finalScrub(s.risposta, userRe, names) })),
+        tags: [...ep.tags],
+        samples: ep.samples.map((s) => ({ ...s, response: finalScrub(s.response, userRe, names) })),
       }));
     const notCaptured = [...perfSeen.entries()]
       .filter(([k]) => !capturedPaths.has(k))
-      .map(([k, n]) => ({ percorso: scrub(k), volte: n }));
+      .map(([k, n]) => ({ path: scrub(k), times: n }));
 
     const report = {
-      strumento: 'Story Viewers - registratore endpoint',
-      versione: VERSION,
-      creato: new Date().toISOString(),
+      tool: 'Story Viewers endpoint recorder',
+      version: VERSION,
+      created: new Date().toISOString(),
       browser: navigator.userAgent,
-      idUtenteDaCookieDisponibile: !!ownId,
-      xIgAppIdVisto: appIdSeen,
-      richiestePerFase: { ...stepCounts },
-      legenda: {
-        '<MIO_ID>': 'il tuo user id',
-        '<ID_n·k>': 'identificativo numerico sostituito (k = numero di cifre); stesso n = stesso valore originale',
-        '<utente_n>': 'username sostituito; stesso n = stesso utente',
-        '<testo N car.>': 'testo personale rimosso (nome, bio, didascalia...)',
-        '<REDATTO>': 'valore di sicurezza rimosso (token, csrf, fb_dtsg, ...)',
-        '<COOKIE:nome>': 'valore di un cookie trovato nei dati e rimosso',
+      userIdCookieReadable: !!ownId,
+      xIgAppIdSeen: appIdSeen,
+      requestsByStep: { ...stepCounts },
+      legend: {
+        '<MY_ID>': 'your user id',
+        '<ID_n·k>': 'numeric id replaced (k = number of digits); same n = same original value',
+        '<user_n>': 'username replaced; same n = same user',
+        '<text N chars>': 'personal text removed (name, bio, caption...)',
+        '<REDACTED>': 'security value removed (token, csrf, fb_dtsg, ...)',
+        '<COOKIE:name>': 'cookie value found in the data and removed',
       },
-      verificheToken: tokenReport(),
-      sonda: probeLog,
-      endpoint: eps,
-      vistiMaNonIntercettati: notCaptured,
+      tokenChecks: tokenReport(),
+      probe: probeLog,
+      endpoints: eps,
+      seenButNotCaptured: notCaptured,
     };
 
-    // ultimo controllo: nessun valore di cookie deve comparire nel testo finale
+    // last check: no cookie value may appear in the final text
     let txt = JSON.stringify(report, null, 1);
     for (const [n, v] of SECRETS) if (txt.includes(v)) txt = txt.split(v).join(`<COOKIE:${n}>`);
     return txt;
@@ -514,7 +499,7 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
-    flash(`Report scaricato (${Math.round(txt.length / 1024)} KB): trascina il file nella chat con Claude.`);
+    flash(`Report downloaded (${Math.round(txt.length / 1024)} KB). Attach it to a GitHub issue if you want help.`);
   }
 
   async function copyReport() {
@@ -522,9 +507,9 @@
     const kb = Math.round(txt.length / 1024);
     try {
       await navigator.clipboard.writeText(txt);
-      flash(`Report copiato (${kb} KB): incollalo nella chat con Claude.`);
+      flash(`Report copied (${kb} KB).`);
       return;
-    } catch { /* prova il metodo classico */ }
+    } catch { /* fall back to execCommand */ }
     try {
       const ta = document.createElement('textarea');
       ta.value = txt;
@@ -533,20 +518,18 @@
       ta.select();
       const ok = document.execCommand('copy');
       ta.remove();
-      if (ok) { flash(`Report copiato (${kb} KB): incollalo nella chat con Claude.`); return; }
-    } catch { /* ignora */ }
-    flash('Copia non riuscita: uso "Scarica report".');
+      if (ok) { flash(`Report copied (${kb} KB).`); return; }
+    } catch { /* ignore */ }
+    flash('Copy failed, downloading instead.');
     downloadReport();
   }
 
-  // ------------------------------------------------------------------
-  // Token della pagina (fb_dtsg, lsd). Restano solo in memoria: nel report
-  // finiscono soltanto esiti si'/no e lunghezze.
-  // ------------------------------------------------------------------
+  // ---- page tokens (fb_dtsg, lsd). They stay in memory: the report only gets
+  // yes/no comparisons and lengths.
   const probeInits = new WeakSet();
   const tokenChecks = {};
-  let lastViewerPk = null;   // pk della storia di cui il sito ha chiesto i visualizzatori (solo in memoria)
-  let lastSeenMedia = null;  // { pk, taken_at } dalla mutation "seen" del sito (solo in memoria)
+  let lastViewerPk = null;   // pk of the story whose viewers the site asked for (memory only)
+  let lastSeenMedia = null;  // { pk, taken_at } from the site's "seen" mutation (memory only)
   let tokenCache = null;
   let tokenCacheAt = 0;
 
@@ -566,14 +549,14 @@
         if (!t.html_dtsg) { const m = x.match(/"dtsg":\{"token":"([^"]+)"/); if (m) t.html_dtsg = m[1]; }
         if (!t.html_LSD) { const m = x.match(/"LSD",\[\],\{"token":"([^"]+)"/); if (m) t.html_LSD = m[1]; }
       }
-    } catch { /* ignora */ }
+    } catch { /* ignore */ }
     try {
       const req = window.require;
       if (typeof req === 'function') {
-        try { const v = req('DTSGInitialData'); if (v && v.token) t.require_DTSGInitialData = v.token; } catch { /* ignora */ }
-        try { const v = req('LSD'); if (v && v.token) t.require_LSD = v.token; } catch { /* ignora */ }
+        try { const v = req('DTSGInitialData'); if (v && v.token) t.require_DTSGInitialData = v.token; } catch { /* ignore */ }
+        try { const v = req('LSD'); if (v && v.token) t.require_LSD = v.token; } catch { /* ignore */ }
       }
-    } catch { /* ignora */ }
+    } catch { /* ignore */ }
     tokenCache = t;
     tokenCacheAt = Date.now();
     return t;
@@ -582,14 +565,14 @@
   function bestLsd() { const t = pageTokens(); return t.html_LSD || t.require_LSD || null; }
 
   function compareToken(kind, value) {
-    const out = { visto: true, lunghezza: value.length };
+    const out = { seen: true, length: value.length };
     for (const [src, v] of Object.entries(pageTokens())) {
-      if ((kind === 'fb_dtsg' && /dtsg/i.test(src)) || (kind === 'lsd' && /LSD/.test(src))) out[`ugualeA_${src}`] = v === value;
+      if ((kind === 'fb_dtsg' && /dtsg/i.test(src)) || (kind === 'lsd' && /LSD/.test(src))) out[`sameAs_${src}`] = v === value;
     }
     return out;
   }
 
-  // controlli sui dati grezzi delle richieste del sito (nulla di grezzo viene conservato)
+  // checks on the site's raw request data (nothing raw is kept)
   function inspectRaw(meta, u) {
     try {
       const mv = u.pathname.match(/\/api\/v1\/media\/(\d+)(?:_\d+)?\/list_reel_media_viewer\//);
@@ -603,7 +586,7 @@
       if (typeof dtsg === 'string' && dtsg) {
         tokenChecks.fb_dtsg = compareToken('fb_dtsg', dtsg);
         const j = p.get('jazoest');
-        if (typeof j === 'string') tokenChecks.jazoest = { calcoloCorretto: j === jazoestOf(dtsg) };
+        if (typeof j === 'string') tokenChecks.jazoest = { computedCorrectly: j === jazoestOf(dtsg) };
       }
       const lsdHeader = Object.entries(meta.headers || {}).find(([k]) => k.toLowerCase() === 'x-fb-lsd');
       const lsd = p.get('lsd') || (lsdHeader && lsdHeader[1]);
@@ -613,24 +596,22 @@
         const v = JSON.parse(vars);
         if (v.reelMediaId) lastSeenMedia = { pk: String(v.reelMediaId), taken_at: Number(v.reelMediaTakenAt) || 0 };
       }
-    } catch { /* ignora */ }
+    } catch { /* ignore */ }
   }
 
   function tokenReport() {
     const t = pageTokens();
-    const trovati = {};
+    const found = {};
     for (const k of ['html_DTSGInitialData', 'html_dtsg', 'html_LSD', 'require_DTSGInitialData', 'require_LSD']) {
-      trovati[k] = t[k] ? `si' (${t[k].length} car.)` : 'no';
+      found[k] = t[k] ? `yes (${t[k].length} chars)` : 'no';
     }
-    return { trovatiNellaPagina: trovati, confrontoConLeRichiesteDelSito: { ...tokenChecks } };
+    return { foundInPage: found, matchesSiteRequests: { ...tokenChecks } };
   }
 
-  // ------------------------------------------------------------------
-  // Sonda automatica: prova gli endpoint candidati con ritmo prudente.
-  // Le richieste passano dal fetch intercettato, quindi le risposte finiscono
-  // nel report gia' anonimizzate, come quelle del sito.
-  // ------------------------------------------------------------------
-  const STORIES_DOC_ID = '39989351314045574'; // PolarisStoriesV3ReelPageStandaloneQuery, visto nel report del 2026-12-07
+  // ---- automatic probe: tries the candidate endpoints at a careful pace.
+  // Requests go through the hooked fetch, so responses land in the report
+  // already anonymized, like the site's own.
+  const STORIES_DOC_ID = '39989351314045574'; // PolarisStoriesV3ReelPageStandaloneQuery, seen 2026-12-07
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const pause = () => sleep(1500 + Math.random() * 1500);
   class ProbeStop extends Error {}
@@ -640,11 +621,11 @@
     const csrf = readCookie('csrftoken');
     if (csrf) h['X-CSRFToken'] = csrf;
     if (asbdSeen) h['X-ASBD-ID'] = asbdSeen;
-    try { const c = sessionStorage.getItem('www-claim-v2'); if (c) h['X-IG-WWW-Claim'] = c; } catch { /* ignora */ }
+    try { const c = sessionStorage.getItem('www-claim-v2'); if (c) h['X-IG-WWW-Claim'] = c; } catch { /* ignore */ }
     return Object.assign(h, extra || {});
   }
 
-  // SOLO segnali espliciti di rallentamento: un errore 500 generico non ferma la sonda
+  // ONLY explicit slow-down signals: a generic 500 does not stop the probe
   function isBlocked(status, json) {
     const msg = json && typeof json.message === 'string' ? json.message : '';
     return status === 429 ||
@@ -655,14 +636,14 @@
   async function probeReq(name, path, opts = {}) {
     const method = opts.method || 'GET';
     const entry = {
-      prova: name,
-      metodo: method,
-      percorso: scrub(path.split('?')[0]),
-      parametriQuery: [...new URL(path, location.href).searchParams.keys()],
-      parametriCorpo: opts.body ? [...new URLSearchParams(opts.body).keys()] : [],
+      probe: name,
+      method: method,
+      path: scrub(path.split('?')[0]),
+      queryParams: [...new URL(path, location.href).searchParams.keys()],
+      bodyParams: opts.body ? [...new URLSearchParams(opts.body).keys()] : [],
     };
     probeLog.push(entry);
-    flash(`Sonda: ${name}…`);
+    flash(`Probe: ${name}…`);
     const init = { method, credentials: 'include', headers: igHeaders(opts.headers) };
     if (opts.body) {
       init.body = opts.body;
@@ -674,23 +655,23 @@
     try {
       res = await window.fetch(path, init);
       const text = await res.text();
-      try { json = JSON.parse(text.replace(/^\s*for\s*\(;;\);/, '')); } catch { /* non JSON */ }
+      try { json = JSON.parse(text.replace(/^\s*for\s*\(;;\);/, '')); } catch { /* not JSON */ }
     } catch (e) {
-      entry.errore = String(e && e.message).slice(0, 160);
+      entry.error = String(e && e.message).slice(0, 160);
       return { status: 0, json: null, entry };
     }
     SECRETS = currentSecrets();
-    entry.stato = res.status;
+    entry.status = res.status;
     entry.json = json !== null;
     if (json && typeof json === 'object') {
-      entry.chiavi = Object.keys(json).slice(0, 40).map(scrub);
-      if (typeof json.status === 'string') entry.statusIg = json.status;
-      if (typeof json.message === 'string') entry.messaggio = scrub(json.message).slice(0, 160);
-      if (Array.isArray(json.errors)) entry.erroriGraphQL = json.errors.slice(0, 3).map((x) => scrub(String((x && x.message) || x)).slice(0, 160));
+      entry.keys = Object.keys(json).slice(0, 40).map(scrub);
+      if (typeof json.status === 'string') entry.igStatus = json.status;
+      if (typeof json.message === 'string') entry.message = scrub(json.message).slice(0, 160);
+      if (Array.isArray(json.errors)) entry.graphqlErrors = json.errors.slice(0, 3).map((x) => scrub(String((x && x.message) || x)).slice(0, 160));
     }
     entry.ok = res.ok && !!json && json.status !== 'fail' && !json.errors;
     if (isBlocked(res.status, json)) {
-      entry.bloccata = true;
+      entry.blocked = true;
       throw new ProbeStop();
     }
     return { status: res.status, json, entry };
@@ -742,19 +723,19 @@
   function collectInto(r, into) {
     const found = [];
     findMedia(r.json, found);
-    r.entry.mediaTrovati = found.length;
+    r.entry.mediaFound = found.length;
     found.forEach((m) => { if (!into.some((x) => x.pk === m.pk)) into.push(m); });
   }
 
-  // prova le varianti dalla meno esigente alla piu' esigente, si ferma alla prima che funziona
-  async function probeViewers(label, m, dtsg, riep, testPage2) {
+  // tries variants from least to most demanding, stops at the first that works
+  async function probeViewers(label, m, dtsg, recap, testPage2) {
     const base = `/api/v1/media/${m.pk}/list_reel_media_viewer/`;
     const variants = [
-      ['GET senza token', {}],
-      ['POST senza fb_dtsg', { method: 'POST', body: 'include_blacklist_sample=true' }],
+      ['GET without tokens', {}],
+      ['POST without fb_dtsg', { method: 'POST', body: 'include_blacklist_sample=true' }],
     ];
     if (dtsg) {
-      variants.push(['POST con fb_dtsg', {
+      variants.push(['POST with fb_dtsg', {
         method: 'POST',
         body: new URLSearchParams({ include_blacklist_sample: 'true', fb_dtsg: dtsg, jazoest: jazoestOf(dtsg) }).toString(),
       }]);
@@ -763,12 +744,12 @@
     for (let i = 0; i < variants.length && !working; i++) {
       const [vname, opts] = variants[i];
       if (i) await pause();
-      const r = await probeReq(`visualizzatori ${label}: ${vname}`, base, opts);
+      const r = await probeReq(`viewers ${label}: ${vname}`, base, opts);
       const ok = !!(r.json && Array.isArray(r.json.users));
-      r.entry.utentiRicevuti = ok ? r.json.users.length : 0;
+      r.entry.usersReceived = ok ? r.json.users.length : 0;
       if (ok) working = { vname, opts, next: r.json.next_max_id };
     }
-    riep[`visualizzatori ${label}`] = working ? `funziona: ${working.vname}` : 'nessuna variante ha funzionato';
+    recap[`viewers ${label}`] = working ? `works: ${working.vname}` : 'no variant worked';
     if (working && working.next && testPage2) {
       await pause();
       let path = base;
@@ -780,85 +761,83 @@
       } else {
         path = `${base}?max_id=${encodeURIComponent(working.next)}`;
       }
-      const r = await probeReq(`visualizzatori ${label}: pagina 2 (${working.vname})`, path, opts);
-      r.entry.utentiRicevuti = r.json && Array.isArray(r.json.users) ? r.json.users.length : 0;
+      const r = await probeReq(`viewers ${label}: page 2 (${working.vname})`, path, opts);
+      r.entry.usersReceived = r.json && Array.isArray(r.json.users) ? r.json.users.length : 0;
     }
   }
 
   async function runProbe() {
     if (probing) return;
-    if (!ownId) { flash('Cookie ds_user_id non leggibile: sonda non avviata.'); return; }
+    if (!ownId) { flash('ds_user_id cookie not readable, probe not started.'); return; }
     probing = true;
     const me = ownId;
     const now = Date.now() / 1000;
     const media = [];
     const archived = [];
-    const riep = { prova: 'riepilogo' };
+    const recap = { probe: 'summary' };
     try {
       const dtsg = bestDtsg();
       const lsd = bestLsd();
-      riep.fbDtsgTrovatoNellaPagina = !!dtsg;
-      riep.lsdTrovatoNellaPagina = !!lsd;
+      recap.fbDtsgFoundInPage = !!dtsg;
+      recap.lsdFoundInPage = !!lsd;
 
-      // 1. elenco delle mie storie attive
-      let r = await probeReq('storie: GET feed/user/{id}/story', `/api/v1/feed/user/${me}/story/`);
+      // 1. my active stories
+      let r = await probeReq('stories: GET feed/user/{id}/story', `/api/v1/feed/user/${me}/story/`);
       collectInto(r, media);
       await pause();
-      r = await probeReq('storie: GET feed/reels_media', `/api/v1/feed/reels_media/?reel_ids=${me}`);
+      r = await probeReq('stories: GET feed/reels_media', `/api/v1/feed/reels_media/?reel_ids=${me}`);
       collectInto(r, media);
       if (dtsg && lsd) {
         await pause();
-        r = await probeReq('storie: GraphQL PolarisStoriesV3ReelPageStandaloneQuery', '/api/graphql', storiesGraphql(dtsg, lsd, me));
+        r = await probeReq('stories: GraphQL PolarisStoriesV3ReelPageStandaloneQuery', '/api/graphql', storiesGraphql(dtsg, lsd, me));
         collectInto(r, media);
       }
 
-      // 2. archivio (storie scadute: la lista visualizzatori dura 48 h)
+      // 2. archive (expired stories: the viewer list lasts 48 h)
       await pause();
       const days = [];
-      r = await probeReq('archivio: GET day_shells',
+      r = await probeReq('archive: GET day_shells',
         `/api/v1/archive/reel/day_shells/?include_suggested_highlights=false&is_in_archive_home=true&include_cover=0&timezone_offset=${-new Date().getTimezoneOffset() * 60}`);
       findArchiveDays(r.json, days);
-      r.entry.giorniTrovati = days.length;
+      r.entry.daysFound = days.length;
       if (days.length) {
         await pause();
-        r = await probeReq('archivio: GET feed/reels_media del giorno piu\' recente', `/api/v1/feed/reels_media/?reel_ids=${encodeURIComponent(days[0])}`);
+        r = await probeReq('archive: GET feed/reels_media for the latest day', `/api/v1/feed/reels_media/?reel_ids=${encodeURIComponent(days[0])}`);
         collectInto(r, archived);
         if (!archived.length && dtsg && lsd) {
           await pause();
-          r = await probeReq('archivio: GraphQL del giorno piu\' recente', '/api/graphql', storiesGraphql(dtsg, lsd, days[0]));
+          r = await probeReq('archive: GraphQL for the latest day', '/api/graphql', storiesGraphql(dtsg, lsd, days[0]));
           collectInto(r, archived);
         }
       }
 
-      // 3. visualizzatori
-      riep.fontePkStoria = media.length ? 'sonda' : 'nessuna';
-      if (!media.length && lastViewerPk) { media.push({ pk: lastViewerPk, taken_at: now - 60 }); riep.fontePkStoria = 'richiesta del sito (fase 3)'; }
-      if (!media.length && lastSeenMedia) { media.push({ pk: lastSeenMedia.pk, taken_at: lastSeenMedia.taken_at || now - 60 }); riep.fontePkStoria = 'storia aperta (fase 3)'; }
+      // 3. viewers
+      recap.storyPkSource = media.length ? 'probe' : 'none';
+      if (!media.length && lastViewerPk) { media.push({ pk: lastViewerPk, taken_at: now - 60 }); recap.storyPkSource = 'site request (step 3)'; }
+      if (!media.length && lastSeenMedia) { media.push({ pk: lastSeenMedia.pk, taken_at: lastSeenMedia.taken_at || now - 60 }); recap.storyPkSource = 'opened story (step 3)'; }
       const active = media.filter((m) => now - m.taken_at < 86400).sort((a, b) => b.taken_at - a.taken_at);
       const old = archived.concat(media)
         .filter((m) => now - m.taken_at >= 86400 && now - m.taken_at < 172800)
         .sort((a, b) => b.taken_at - a.taken_at);
-      riep.storieAttive = active.length;
-      riep.storieTra24e48ore = old.length;
-      if (active.length) { await pause(); await probeViewers('storia attiva', active[0], dtsg, riep, true); }
-      if (old.length) { await pause(); await probeViewers('storia 24-48 h', old[0], dtsg, riep, false); }
-      if (!active.length && !old.length) riep.nota = 'nessuna storia delle ultime 48 h trovata: visualizzatori non provati';
+      recap.activeStories = active.length;
+      recap.stories24to48h = old.length;
+      if (active.length) { await pause(); await probeViewers('active story', active[0], dtsg, recap, true); }
+      if (old.length) { await pause(); await probeViewers('24-48 h story', old[0], dtsg, recap, false); }
+      if (!active.length && !old.length) recap.note = 'no story from the last 48 h found, viewers not tried';
     } catch (e) {
-      if (e instanceof ProbeStop) riep.interrotta = 'Instagram ha chiesto di rallentare';
-      else riep.erroreInterno = String(e && e.message).slice(0, 160);
+      if (e instanceof ProbeStop) recap.stopped = 'Instagram asked to slow down';
+      else recap.internalError = String(e && e.message).slice(0, 160);
     } finally {
-      probeLog.push(riep);
+      probeLog.push(recap);
       probing = false;
-      flash(riep.interrotta
-        ? 'Sonda interrotta: Instagram ha chiesto di rallentare. Aspetta qualche minuto. Puoi comunque premere "Scarica report".'
-        : 'Sonda finita. Ora premi "Scarica report".');
+      flash(recap.stopped
+        ? 'Probe stopped: Instagram asked to slow down. Wait a few minutes. You can still press "Download report".'
+        : 'Probe finished. Now press "Download report".');
       refresh();
     }
   }
 
-  // ------------------------------------------------------------------
-  // Pannello (DOM API pure: niente innerHTML, compatibile con la CSP di Instagram)
-  // ------------------------------------------------------------------
+  // ---- panel (plain DOM API, no innerHTML, works with Instagram's CSP)
   function el(tag, styles, text) {
     const e = document.createElement(tag);
     if (styles) Object.assign(e.style, styles);
@@ -879,7 +858,7 @@
   let posIdx = 0;
 
   const host = el('div', { position: 'fixed', zIndex: '2147483647' });
-  host.id = 'story-insights-recorder';
+  host.id = 'story-viewers-recorder';
   Object.assign(host.style, POSITIONS[0]);
   const root = host.attachShadow({ mode: 'open' });
 
@@ -889,23 +868,23 @@
     boxShadow: '0 8px 28px rgba(0,0,0,.55)',
   });
   const head = el('div', { display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' });
-  const title = el('div', { fontWeight: '700', flex: '1' }, '● Registratore endpoint');
+  const title = el('div', { fontWeight: '700', flex: '1' }, '● Endpoint recorder');
   title.style.color = '#ff5c5c';
   const moveBtn = el('button', { ...BTN, width: 'auto', display: 'inline-block', margin: '0', padding: '3px 8px' }, '⇄');
-  moveBtn.title = 'Sposta il pannello';
+  moveBtn.title = 'Move panel';
   const minBtn = el('button', { ...BTN, width: 'auto', display: 'inline-block', margin: '0', padding: '3px 8px' }, '–');
-  minBtn.title = 'Riduci';
+  minBtn.title = 'Minimize';
   head.append(title, moveBtn, minBtn);
 
   const body = el('div');
   const intro = el('div', { color: '#aaa', marginBottom: '6px' },
-    'Premi una fase, fai l\'azione indicata, poi passa alla fase successiva.');
+    'Press a step, do what it says, then move to the next one.');
   const stepsWrap = el('div');
   const stepBtns = STEPS.map((s, i) => {
     const b = el('button', { ...BTN });
     b.addEventListener('click', () => {
       setStep(s.id);
-      if (s.id === 'sonda') runProbe();
+      if (s.id === 'probe') runProbe();
     });
     stepsWrap.appendChild(b);
     return { step: s, btn: b, index: i };
@@ -913,13 +892,13 @@
   const hint = el('div', {
     background: '#1b2a4a', border: '1px solid #2b5fd9', borderRadius: '8px', padding: '8px',
     margin: '8px 0',
-  }, 'Premi «1. Profilo» per iniziare.');
+  }, 'Press "1. Profile" to start.');
   const status = el('div', { color: '#aaa', fontSize: '12px', margin: '6px 0' });
   const flashLine = el('div', { color: '#7fd18b', fontSize: '12px', minHeight: '0' });
-  const dlBtn = el('button', { ...BTN, background: '#2b5fd9', border: '1px solid #2b5fd9', textAlign: 'center', fontWeight: '700' }, 'Scarica report');
-  const cpBtn = el('button', { ...BTN, textAlign: 'center' }, 'Copia report negli appunti');
+  const dlBtn = el('button', { ...BTN, background: '#2b5fd9', border: '1px solid #2b5fd9', textAlign: 'center', fontWeight: '700' }, 'Download report');
+  const cpBtn = el('button', { ...BTN, textAlign: 'center' }, 'Copy report to clipboard');
   const foot = el('div', { color: '#777', fontSize: '11px', marginTop: '6px' },
-    'Fasi 1-5: solo osservazione. Fase 6: poche richieste di sola lettura. Nessun dato esce dal browser finche\' non scarichi o copi il report, che e\' gia\' anonimizzato.');
+    'Steps 1-5 only watch. Step 6 sends a few read-only requests. Nothing leaves the browser until you download or copy the report, which is already anonymized.');
   dlBtn.addEventListener('click', downloadReport);
   cpBtn.addEventListener('click', copyReport);
   body.append(intro, stepsWrap, hint, status, dlBtn, cpBtn, flashLine, foot);
@@ -943,7 +922,7 @@
     currentStep = id;
     const s = STEPS.find((x) => x.id === id);
     const i = STEPS.indexOf(s);
-    hint.textContent = `Fase ${i + 1} di ${STEPS.length} — ${s.hint}`;
+    hint.textContent = `Step ${i + 1} of ${STEPS.length}: ${s.hint}`;
     refresh();
   }
 
@@ -964,29 +943,27 @@
       for (const { step, btn, index } of stepBtns) {
         const n = stepCounts[step.id] || 0;
         const active = currentStep === step.id;
-        btn.textContent = `${index + 1}. ${step.label}   ${n ? '✓ ' + n + ' richieste' : '—'}`;
+        btn.textContent = `${index + 1}. ${step.label}   ${n ? '✓ ' + n + ' requests' : '—'}`;
         btn.style.background = active ? '#2b5fd9' : '#1d1d1d';
         btn.style.borderColor = active ? '#2b5fd9' : (n ? '#2e7d32' : '#3a3a3a');
       }
       const total = Object.values(stepCounts).reduce((a, b) => a + b, 0);
-      status.textContent = `Catturate ${total} richieste · ${endpoints.size} endpoint distinti` +
-        (ownId ? '' : ' · attenzione: cookie ds_user_id non leggibile');
+      status.textContent = `Captured ${total} requests · ${endpoints.size} distinct endpoints` +
+        (ownId ? '' : ' · warning: ds_user_id cookie not readable');
     });
   }
   refresh();
 
-  // ------------------------------------------------------------------
-  // Comandi da console
-  // ------------------------------------------------------------------
+  // ---- console commands
   function stop() {
     XP.open = origOpen;
     XP.send = origSend;
     XP.setRequestHeader = origSetHeader;
     window.fetch = origFetch;
-    try { if (perfObs) perfObs.disconnect(); } catch { /* ignora */ }
+    try { if (perfObs) perfObs.disconnect(); } catch { /* ignore */ }
     host.remove();
     delete window.__igrec;
-    console.info('[registratore] fermato e rimosso.');
+    console.info('[recorder] stopped and removed.');
   }
 
   window.__igrec = {
@@ -994,11 +971,11 @@
     report: () => JSON.parse(buildReport()),
     download: downloadReport,
     copy: copyReport,
-    probe: () => { setStep('sonda'); return runProbe(); },
+    probe: () => { setStep('probe'); return runProbe(); },
     show: () => { host.style.display = ''; },
     hide: () => { host.style.display = 'none'; },
     stop,
   };
 
-  console.info('[registratore] attivo. Segui le fasi nel pannello. Non ricaricare la pagina (F5): se lo fai, incolla di nuovo lo script.');
+  console.info('[recorder] running. Follow the steps in the panel. Do not reload the page (F5); if you do, paste the script again.');
 })();

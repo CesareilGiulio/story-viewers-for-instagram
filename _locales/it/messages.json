@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "Story Viewers & Followers Check for Instagram"
+  },
+  "extShortName": {
+    "message": "Story Viewers"
+  },
+  "extDescription": {
+    "message": "Chi ha visto le tue storie Instagram e chi di loro non ti segue, non ricambia o non segui. Storico ed export CSV."
+  }
+}

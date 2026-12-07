@@ -1,12 +1,10 @@
-/*
- * Story Viewers — richieste HTTP verso instagram.com.
- * Usa la sessione gia' attiva del browser (credentials: 'include').
- * Cookie e token vengono letti al momento della richiesta: mai salvati, mai stampati.
- */
+// Requests to instagram.com, using the browser's existing session.
+// Cookies and tokens are read when needed and never stored or logged.
 (function (SI) {
   'use strict';
 
   const C = SI.config;
+  const t = SI.t;
 
   class IgError extends Error {
     constructor(message, status = 0) {
@@ -17,15 +15,15 @@
   }
 
   function abortError() {
-    return new DOMException('Operazione annullata', 'AbortError');
+    return new DOMException('Aborted', 'AbortError');
   }
 
   function sleep(ms, signal) {
     return new Promise((resolve, reject) => {
       if (signal && signal.aborted) { reject(abortError()); return; }
-      const t = setTimeout(resolve, ms);
+      const timer = setTimeout(resolve, ms);
       if (signal) {
-        signal.addEventListener('abort', () => { clearTimeout(t); reject(abortError()); }, { once: true });
+        signal.addEventListener('abort', () => { clearTimeout(timer); reject(abortError()); }, { once: true });
       }
     });
   }
@@ -40,7 +38,7 @@
     try { return decodeURIComponent(m[1]); } catch { return m[1]; }
   }
 
-  // token che Instagram inserisce negli script della pagina, es. "DTSGInitialData", "LSD"
+  // tokens Instagram embeds in the page scripts, e.g. "DTSGInitialData", "LSD"
   function pageToken(name) {
     const re = new RegExp(`"${name}",\\[\\],\\{"token":"([^"]+)"`);
     for (const s of document.scripts) {
@@ -63,13 +61,8 @@
       !!(json && json.spam === true);
   }
 
-  /**
-   * Esegue una richiesta e restituisce il JSON.
-   * Su limite di richieste ritenta con backoff esponenziale (onWait avvisa l'interfaccia).
-   * @param {string} path percorso relativo a https://www.instagram.com
-   * @param {{method?: string, form?: Object, headers?: Object, signal?: AbortSignal,
-   *          onWait?: (seconds: number, attempt: number, max: number) => void}} [opts]
-   */
+  // Runs a request and returns the parsed JSON. When rate limited it retries with
+  // exponential backoff and reports each wait through onWait(seconds, attempt, max).
   async function igFetch(path, { method = 'GET', form = null, headers = {}, signal, onWait } = {}) {
     const url = new URL(path, location.origin).toString();
 
@@ -86,7 +79,7 @@
       try {
         const claim = sessionStorage.getItem('www-claim-v2');
         if (claim) h['X-IG-WWW-Claim'] = claim;
-      } catch { /* sessionStorage non disponibile */ }
+      } catch { /* no sessionStorage */ }
 
       const init = { method, credentials: 'include', headers: h, signal };
       if (form) {
@@ -101,15 +94,15 @@
         text = await res.text();
       } catch (e) {
         if (e && e.name === 'AbortError') throw e;
-        throw new IgError('Non riesco a raggiungere Instagram. Controlla la connessione.');
+        throw new IgError(t('netError'));
       }
 
       let json = null;
-      try { json = JSON.parse(text.replace(/^\s*for\s*\(;;\);/, '')); } catch { /* non JSON */ }
+      try { json = JSON.parse(text.replace(/^\s*for\s*\(;;\);/, '')); } catch { /* not JSON */ }
 
       if (isRateLimited(res.status, json)) {
         if (attempt >= C.maxRetries) {
-          throw new IgError('Instagram chiede di rallentare. Riprova tra qualche minuto.', 429);
+          throw new IgError(t('rateLimited'), 429);
         }
         const wait = Math.round(C.backoffBaseMs * 2 ** attempt * (0.8 + Math.random() * 0.4));
         if (onWait) onWait(Math.round(wait / 1000), attempt + 1, C.maxRetries);
@@ -117,15 +110,15 @@
         continue;
       }
       if (json && json.require_login) {
-        throw new IgError('Sessione scaduta: rifai l\'accesso a Instagram e riprova.', res.status);
+        throw new IgError(t('sessionExpired'), res.status);
       }
       if (!res.ok || !json || json.status === 'fail') {
         const detail = json && typeof json.message === 'string' && json.message ? `: ${json.message}` : '';
-        throw new IgError(`Instagram ha risposto con un errore (HTTP ${res.status}${detail}).`, res.status);
+        throw new IgError(t('httpError', { status: res.status, detail }), res.status);
       }
       if (Array.isArray(json.errors) && json.errors.length) {
         const m = String((json.errors[0] && json.errors[0].message) || '').slice(0, 200);
-        throw new IgError(`Instagram ha rifiutato la richiesta${m ? `: ${m}` : ''}. Ricarica la pagina e riprova.`, res.status);
+        throw new IgError(t('rejected', { detail: m ? `: ${m}` : '' }), res.status);
       }
       return json;
     }

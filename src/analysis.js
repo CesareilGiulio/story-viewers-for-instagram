@@ -1,37 +1,17 @@
-/*
- * Story Viewers — analisi.
- * I gruppi si basano su friendship_status, che Instagram restituisce per ogni visualizzatore.
- */
+// Splits viewers into groups using friendship_status, which Instagram returns
+// for every viewer, and counts who shows up across saved stories.
 (function (SI) {
   'use strict';
 
   const GROUPS = Object.freeze([
-    {
-      id: 'nonTiSegue',
-      short: 'Non ti segue',
-      title: 'Ha visto ma non ti segue',
-      description: 'Hanno visto la storia ma non ti seguono.',
-      test: (v) => !v.followedBy,
-    },
-    {
-      id: 'nonRicambia',
-      short: 'Non ricambia',
-      title: 'Non ricambia',
-      description: 'Li segui, ma loro non seguono te.',
-      test: (v) => v.following && !v.followedBy,
-    },
-    {
-      id: 'nonLoSegui',
-      short: 'Non lo segui',
-      title: 'Ti segue ma non lo segui',
-      description: 'Ti seguono, ma tu non segui loro.',
-      test: (v) => v.followedBy && !v.following,
-    },
+    { id: 'notFollowingYou', test: (v) => !v.followedBy },
+    { id: 'notFollowingBack', test: (v) => v.following && !v.followedBy },
+    { id: 'youDontFollow', test: (v) => v.followedBy && !v.following },
   ]);
 
   const hasFriendship = (v) => typeof v.following === 'boolean' && typeof v.followedBy === 'boolean';
 
-  /** @returns {{nonTiSegue: Viewer[], nonRicambia: Viewer[], nonLoSegui: Viewer[], unknown: Viewer[]}} */
+  // { notFollowingYou: [...], notFollowingBack: [...], youDontFollow: [...], unknown: [...] }
   function groups(viewers) {
     const known = viewers.filter(hasFriendship);
     const res = { unknown: viewers.filter((v) => !hasFriendship(v)) };
@@ -39,10 +19,8 @@
     return res;
   }
 
-  /**
-   * Chi guarda piu' spesso: per ogni persona, in quante storie salvate compare.
-   * @returns {{storyCount: number, rows: {user, count, likes, lastSeenAt}[]}}
-   */
+  // For each person, in how many saved stories they appear.
+  // Returns { storyCount, rows: [{ user, count, likes, lastSeenAt }] }, most frequent first.
   function frequency(account) {
     const stories = Object.values(account.stories).filter((s) => (s.viewerPks || []).length);
     const counts = new Map();

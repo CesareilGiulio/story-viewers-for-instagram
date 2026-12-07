@@ -1,6 +1,4 @@
-/*
- * Stili del pannello. Stanno nello Shadow DOM, quindi non toccano il CSS di Instagram.
- */
+// Panel styles. They live in the Shadow DOM, so Instagram's CSS isn't touched.
 (function (SI) {
   'use strict';
 
@@ -48,7 +46,7 @@ a { color: inherit; }
 
 .panel {
   position: fixed; top: 12px; right: 12px; bottom: 12px; z-index: 2147483647;
-  width: min(420px, calc(100vw - 24px));
+  width: min(440px, calc(100vw - 24px));
   display: flex; flex-direction: column; overflow: hidden;
   background: var(--bg); color: var(--fg);
   border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, .15);
@@ -98,7 +96,7 @@ a { color: inherit; }
 .notice.warn { color: var(--warn); }
 .empty { padding: 24px 8px; text-align: center; color: var(--muted); }
 
-/* storie */
+/* stories */
 .cards { display: flex; flex-direction: column; }
 .card {
   display: flex; align-items: center; gap: 12px; padding: 10px 0; cursor: pointer;
@@ -115,16 +113,16 @@ a { color: inherit; }
 }
 .card-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .status { font-size: 12px; }
-.status.attiva { color: var(--ok); }
-.status.disponibile { color: var(--warn); }
-.status.archivio { color: var(--muted); }
+.status.active { color: var(--ok); }
+.status.expired { color: var(--warn); }
+.status.archived { color: var(--muted); }
 
-/* analisi */
+/* analysis */
 .summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; color: var(--muted); font-size: 13px; }
 .summary strong { color: var(--fg); }
-.seg { display: flex; gap: 16px; border-bottom: 1px solid var(--line); }
+.seg { display: flex; flex-wrap: wrap; column-gap: 12px; border-bottom: 1px solid var(--line); }
 .seg button {
-  border: 0; background: transparent; cursor: pointer; padding: 6px 0; color: var(--muted);
+  border: 0; background: transparent; cursor: pointer; padding: 6px 0; color: var(--muted); font-size: 13px;
   border-bottom: 1px solid transparent; margin-bottom: -1px; white-space: nowrap;
 }
 .seg button:hover { color: var(--fg); }
@@ -144,7 +142,7 @@ a { color: inherit; }
 .progress { height: 4px; background: var(--bg2); overflow: hidden; }
 .progress > span { display: block; height: 100%; width: 0; background: var(--fg); transition: width .3s; }
 
-/* righe utente */
+/* user rows */
 .list { display: flex; flex-direction: column; }
 .row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .row:last-child { border-bottom: 0; }
@@ -159,7 +157,7 @@ a { color: inherit; }
 .fname, .tags { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .more { padding: 10px 0; font-size: 12px; color: var(--muted); }
 
-/* storico */
+/* history */
 .freq { flex: none; font-size: 13px; color: var(--muted); }
 .danger-zone { margin-top: 16px; display: flex; justify-content: flex-end; }
 `;

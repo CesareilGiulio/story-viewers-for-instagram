@@ -1,26 +1,25 @@
-/*
- * Story Viewers — componenti condivisi dall'interfaccia.
- */
+// Pieces shared by the panel views.
 (function (SI) {
   'use strict';
 
   const { h, icon } = SI.dom;
+  const t = SI.t;
   const ROW_LIMIT = 1000;
 
   const profileUrl = (u) => `https://www.instagram.com/${encodeURIComponent(u.username)}/`;
-  const norm = (s) => String(s || '').toLocaleLowerCase('it-IT').normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+  const norm = (s) => String(s || '').toLocaleLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
   const matches = (u, q) => norm(u.username).includes(q) || norm(u.fullName).includes(q);
-  const yesNo = (v) => (v === true ? 'si' : v === false ? 'no' : '');
+  const yesNo = (v) => (v === true ? t('yes') : v === false ? t('no') : '');
 
   const USER_COLUMNS = [
-    ['username', (u) => u.username],
-    ['nome', (u) => u.fullName],
-    ['profilo', profileUrl],
-    ['ti_segue', (u) => yesNo(u.followedBy)],
-    ['lo_segui', (u) => yesNo(u.following)],
-    ['privato', (u) => yesNo(u.isPrivate)],
-    ['verificato', (u) => yesNo(u.isVerified)],
-    ['mi_piace', (u) => yesNo(!!u.hasLiked)],
+    [t('colUsername'), (u) => u.username],
+    [t('colName'), (u) => u.fullName],
+    [t('colProfile'), profileUrl],
+    [t('colFollowsYou'), (u) => yesNo(u.followedBy)],
+    [t('colYouFollow'), (u) => yesNo(u.following)],
+    [t('colPrivate'), (u) => yesNo(u.isPrivate)],
+    [t('colVerified'), (u) => yesNo(u.isVerified)],
+    [t('colLiked'), (u) => yesNo(!!u.hasLiked)],
   ];
 
   function avatar(u) {
@@ -34,37 +33,37 @@
   function userRow(u, { side = null, showFriendship = false } = {}) {
     const tags = [];
     if (showFriendship) {
-      if (u.followedBy === true) tags.push('ti segue');
-      else if (u.followedBy === false) tags.push('non ti segue');
-      if (u.following === true) tags.push('lo segui');
+      if (u.followedBy === true) tags.push(t('followsYou'));
+      else if (u.followedBy === false) tags.push(t('doesntFollowYou'));
+      if (u.following === true) tags.push(t('youFollow'));
     }
-    if (u.hasLiked) tags.push('mi piace');
-    if (u.isPrivate) tags.push('privato');
+    if (u.hasLiked) tags.push(t('liked'));
+    if (u.isPrivate) tags.push(t('private'));
 
     return h('div', { class: 'row' },
       avatar(u),
       h('div', { class: 'row-main' },
-        h('a', { class: 'uname', href: profileUrl(u), target: '_blank', rel: 'noopener noreferrer', title: 'Apri il profilo in una nuova scheda' },
+        h('a', { class: 'uname', href: profileUrl(u), target: '_blank', rel: 'noopener noreferrer', title: t('openProfile') },
           u.username,
-          u.isVerified ? h('span', { class: 'verified', title: 'Account verificato', text: '✔' }) : null),
+          u.isVerified ? h('span', { class: 'verified', title: t('verified'), text: '✔' }) : null),
         u.fullName ? h('div', { class: 'fname', text: u.fullName }) : null,
         tags.length ? h('div', { class: 'tags', text: tags.join(' · ') }) : null),
       side);
   }
 
-  /** Aggiunge le righe a una lista, fermandosi a ROW_LIMIT per non rallentare la pagina. */
+  // Long lists stop at ROW_LIMIT rows so the page stays responsive.
   function appendRows(listEl, items, makeRow) {
     const frag = document.createDocumentFragment();
     for (const it of items.slice(0, ROW_LIMIT)) frag.appendChild(makeRow(it));
     listEl.appendChild(frag);
     if (items.length > ROW_LIMIT) {
-      listEl.appendChild(h('div', { class: 'more', text: `Altri ${items.length - ROW_LIMIT} non mostrati: cerca o esporta in CSV.` }));
+      listEl.appendChild(h('div', { class: 'more', text: t('moreRows', { n: items.length - ROW_LIMIT }) }));
     }
   }
 
   function searchBox(value, onInput) {
     const input = h('input', {
-      class: 'search-input', type: 'search', placeholder: 'Cerca', 'aria-label': 'Cerca', autocomplete: 'off', spellcheck: 'false',
+      class: 'search-input', type: 'search', placeholder: t('search'), 'aria-label': t('search'), autocomplete: 'off', spellcheck: 'false',
     });
     input.value = value || '';
     input.addEventListener('input', () => onInput(input.value));
@@ -72,7 +71,7 @@
   }
 
   function csvButton(onClick) {
-    return h('button', { class: 'btn', title: 'Esporta in CSV la lista mostrata', onclick: onClick }, icon('download', 16), 'CSV');
+    return h('button', { class: 'btn', title: t('csvTitle'), onclick: onClick }, icon('download', 16), 'CSV');
   }
 
   function notice(kind, text, ...extra) {

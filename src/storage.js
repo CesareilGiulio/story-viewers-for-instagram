@@ -1,17 +1,11 @@
-/*
- * Story Viewers — storico in chrome.storage.local (solo su questo computer).
- *
- * Una chiave per account Instagram: "si:acct:<userId>" ->
- * {
- *   v: 1,
- *   stories: { [pk]: { pk, takenAt, expiringAt, mediaType, thumbnail, viewerCount,
- *                      viewerPks: [pk...], likes: [pk...], totalReported, lastFetchedAt } },
- *   users:   { [pk]: { pk, username, fullName, profilePicUrl, isPrivate, isVerified,
- *                      following, followedBy, updatedAt } }
- * }
- * I visualizzatori di una storia si sommano a ogni aggiornamento (chi l'ha vista resta).
- * I dati di amicizia di ogni persona sono quelli dell'ultimo aggiornamento.
- */
+// Saved history, in chrome.storage.local only.
+// One key per Instagram account, "si:acct:<userId>":
+//   { v: 1,
+//     stories: { [pk]: { pk, takenAt, expiringAt, mediaType, thumbnail, viewerCount,
+//                        viewerPks, likes, totalReported, lastFetchedAt } },
+//     users:   { [pk]: { pk, username, fullName, profilePicUrl, isPrivate, isVerified,
+//                        following, followedBy, updatedAt } } }
+// Viewers of a story add up across fetches; follow data is from the latest fetch.
 (function (SI) {
   'use strict';
 
@@ -28,7 +22,7 @@
   }
 
   async function update(owner, mutate) {
-    const d = await load(owner); // rilettura subito prima di scrivere: riduce i conflitti tra schede
+    const d = await load(owner); // re-read right before writing, so other tabs' changes aren't lost
     mutate(d);
     await chrome.storage.local.set({ [key(owner)]: d });
     return d;
@@ -48,14 +42,13 @@
     };
   }
 
-  /** Salva i dati delle storie attive (serve per ritrovarle dopo la scadenza). */
+  // Keep active stories so they can still be found after they expire.
   function upsertStories(owner, stories) {
     return update(owner, (d) => {
       for (const s of stories) d.stories[s.pk] = storyMeta(s, d.stories[s.pk]);
     });
   }
 
-  /** Aggiunge i visualizzatori scaricati e aggiorna i dati delle persone. */
   function saveViewers(owner, story, viewers, total) {
     return update(owner, (d) => {
       const t = nowSec();
@@ -85,7 +78,6 @@
     });
   }
 
-  /** I visualizzatori salvati di una storia, con i dati delle persone. */
   function viewersOf(account, pk) {
     const s = account.stories[pk];
     if (!s) return [];

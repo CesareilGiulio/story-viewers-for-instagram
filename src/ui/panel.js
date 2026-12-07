@@ -1,10 +1,9 @@
-/*
- * Story Viewers — pannello principale (pulsante flottante, elenco storie, analisi).
- */
+// The floating button and the panel: story list, analysis view, history tab.
 (function (SI) {
   'use strict';
 
   const { h, clear, icon, fmt } = SI.dom;
+  const t = SI.t;
   const { GROUPS } = SI.analysis;
   const AVAILABLE_SEC = SI.config.viewersAvailableSec;
   const STORIES_TTL_MS = 5 * 60 * 1000;
@@ -13,7 +12,7 @@
 
   function errMsg(e) {
     if (e && e.name === 'IgError') return e.message;
-    return `Errore imprevisto: ${e && e.message ? e.message : e}`;
+    return t('unexpectedError', { msg: e && e.message ? e.message : e });
   }
 
   function pageIsDark() {
@@ -37,18 +36,18 @@
         sheet.replaceSync(SI.styles);
         this.root.adoptedStyleSheets = [sheet];
       } catch {
-        this.root.append(h('style', { text: SI.styles })); // ripiego per browser senza fogli di stile costruibili
+        this.root.append(h('style', { text: SI.styles })); // no constructable stylesheets
       }
 
       this.owner = null;
       this.account = null;
-      this.active = null;          // storie attive lette da Instagram in questa sessione
+      this.active = null;          // active stories as last read from Instagram
       this.activeLoadedAt = 0;
       this.storiesLoading = false;
       this.storiesError = null;
       this.storiesNotice = null;
       this.view = 'stories';       // 'stories' | 'analysis' | 'history'
-      this.job = null;             // download dei visualizzatori in corso o appena concluso
+      this.job = null;             // viewer download, running or just finished
       this.analysis = { pk: null, tab: GROUPS[0].id, query: '' };
       this.analysisRes = null;
       this.listEl = null;
@@ -57,24 +56,23 @@
       this.build();
     }
 
-    // ---------------------------------------------------------------- struttura
     build() {
       this.tabBtns = {
-        stories: h('button', { class: 'tab', onclick: () => this.go('stories') }, 'Storie'),
-        history: h('button', { class: 'tab', onclick: () => this.go('history') }, 'Storico'),
+        stories: h('button', { class: 'tab', onclick: () => this.go('stories') }, t('tabStories')),
+        history: h('button', { class: 'tab', onclick: () => this.go('history') }, t('tabHistory')),
       };
       this.body = h('div', { class: 'body' });
       this.panel = h('section', { class: 'panel', hidden: true, role: 'dialog', 'aria-label': 'Story Viewers', tabindex: '-1' },
         h('header', { class: 'head' },
           h('div', { class: 'brand', text: 'Story Viewers' }),
-          h('button', { class: 'icon-btn', title: 'Chiudi (Esc)', 'aria-label': 'Chiudi', onclick: () => this.close() }, icon('close'))),
+          h('button', { class: 'icon-btn', title: t('close'), 'aria-label': t('closeLabel'), onclick: () => this.close() }, icon('close'))),
         h('nav', { class: 'tabs' }, this.tabBtns.stories, this.tabBtns.history),
         this.body);
-      this.fab = h('button', { class: 'fab', title: 'Story Viewers', 'aria-label': 'Apri Story Viewers', onclick: () => this.toggle() }, icon('eye', 20));
+      this.fab = h('button', { class: 'fab', title: 'Story Viewers', 'aria-label': t('openPanel'), onclick: () => this.toggle() }, icon('eye', 20));
       this.wrap = h('div', { class: 'si-root', 'data-theme': pageIsDark() ? 'dark' : 'light' }, this.fab, this.panel);
       this.root.append(this.wrap);
 
-      // i tasti premuti nel pannello non devono arrivare alle scorciatoie di Instagram
+      // keys typed in the panel must not trigger Instagram's shortcuts
       for (const type of ['keydown', 'keyup', 'keypress']) this.host.addEventListener(type, (e) => e.stopPropagation());
       this.panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.close(); });
     }
@@ -98,7 +96,7 @@
       try { owner = SI.api.getMyUserId(); } catch { owner = null; }
       if (!owner) {
         this.owner = null;
-        this.showOnly(SI.ui.notice('info', 'Non sei collegato a Instagram.'));
+        this.showOnly(SI.ui.notice('info', t('notLoggedIn')));
         return;
       }
       if (owner !== this.owner) {
@@ -111,9 +109,9 @@
       }
       if (!(this.job && !this.job.finished)) {
         try {
-          this.account = await SI.storage.load(owner); // riletto a ogni apertura: vede i dati salvati da altre schede
+          this.account = await SI.storage.load(owner); // re-read on every open to pick up other tabs' changes
         } catch (e) {
-          this.showOnly(SI.ui.notice('error', `Non riesco a leggere lo storico: ${errMsg(e)}`));
+          this.showOnly(SI.ui.notice('error', t('storageReadError', { msg: errMsg(e) })));
           return;
         }
       }
@@ -148,7 +146,7 @@
       }
     }
 
-    // ---------------------------------------------------------------- storie
+    // ---------------------------------------------------------------- stories
     async loadStories() {
       if (this.storiesLoading || !this.owner) return;
       const owner = this.owner;
@@ -169,15 +167,16 @@
       }
     }
 
+    // 'active' (online), 'expired' (offline but viewers still available) or 'archived'
     storyStatus(s, now) {
       const listed = Array.isArray(this.active);
       const isActive = listed && this.active.some((a) => a.pk === s.pk);
-      if (s.expiringAt > now && (!listed || isActive)) return 'attiva';
-      if (now < s.takenAt + AVAILABLE_SEC) return 'disponibile';
-      return 'archivio';
+      if (s.expiringAt > now && (!listed || isActive)) return 'active';
+      if (now < s.takenAt + AVAILABLE_SEC) return 'expired';
+      return 'archived';
     }
 
-    /** Storie attive + storie salvate, con lo stato attuale. */
+    // active stories plus saved ones, newest first
     storyItems() {
       const now = nowSec();
       const map = new Map();
@@ -194,19 +193,17 @@
 
     renderStories() {
       const items = this.storyItems();
-      const activeCount = items.filter((s) => s.status === 'attiva').length;
-      const label = this.storiesLoading
-        ? 'Carico…'
-        : `${activeCount} ${activeCount === 1 ? 'attiva' : 'attive'}, ${items.length} in tutto`;
+      const activeCount = items.filter((s) => s.status === 'active').length;
+      const label = this.storiesLoading ? t('loading') : t('storiesCount', { n: activeCount, total: items.length });
 
       this.body.append(h('div', { class: 'toolbar' },
         h('div', { class: 'muted small', text: label }),
-        h('button', { class: 'btn ghost', disabled: this.storiesLoading, onclick: () => this.loadStories() }, icon('refresh', 16), 'Aggiorna')));
+        h('button', { class: 'btn ghost', disabled: this.storiesLoading, onclick: () => this.loadStories() }, icon('refresh', 16), t('refresh'))));
       if (this.storiesNotice) this.body.append(SI.ui.notice('warn', this.storiesNotice));
       if (this.storiesError) this.body.append(SI.ui.notice('error', this.storiesError));
 
       if (!items.length) {
-        if (!this.storiesLoading) this.body.append(SI.ui.emptyState('Nessuna storia.'));
+        if (!this.storiesLoading) this.body.append(SI.ui.emptyState(t('noStories')));
         return;
       }
       const cards = h('div', { class: 'cards' });
@@ -225,26 +222,26 @@
     storyCard(s) {
       const now = nowSec();
       const saved = (s.viewerPks || []).length;
-      const canFetch = s.status !== 'archivio';
+      const canFetch = s.status !== 'archived';
       const running = !!(this.job && !this.job.finished && this.job.pk === s.pk);
 
       let statusText;
-      if (s.status === 'attiva') statusText = `Attiva, scade ${fmt.relative(s.expiringAt)}`;
-      else if (s.status === 'disponibile') statusText = `Scaduta, analizzabile ancora per ${fmt.duration(s.takenAt + AVAILABLE_SEC - now)}`;
-      else statusText = 'Archiviata';
+      if (s.status === 'active') statusText = t('statusActive', { when: fmt.relative(s.expiringAt) });
+      else if (s.status === 'expired') statusText = t('statusExpired', { left: fmt.duration(s.takenAt + AVAILABLE_SEC - now) });
+      else statusText = t('statusArchived');
 
-      const meta = [`${s.viewerCount ?? '?'} visualizzazioni`];
-      if (saved) meta.push(`${saved} salvati`);
-      if (s.lastFetchedAt) meta.push(`analizzata ${fmt.relative(s.lastFetchedAt)}`);
+      const meta = [t('views', { n: s.viewerCount ?? '?' })];
+      if (saved) meta.push(t('saved', { n: saved }));
+      if (s.lastFetchedAt) meta.push(t('analyzedAt', { when: fmt.relative(s.lastFetchedAt) }));
 
       let action = null;
-      if (running) action = 'In corso…';
-      else if (canFetch) action = saved ? 'Aggiorna' : 'Analizza';
-      else if (saved) action = 'Apri';
+      if (running) action = t('running');
+      else if (canFetch) action = saved ? t('update') : t('analyze');
+      else if (saved) action = t('open');
 
       const clickable = running || saved > 0 || canFetch;
       const openCard = () => this.openAnalysis(s.pk, canFetch && !saved);
-      const card = h('div', {
+      return h('div', {
         class: `card${clickable ? '' : ' static'}`,
         tabindex: clickable ? '0' : null,
         role: clickable ? 'button' : null,
@@ -253,7 +250,7 @@
       },
       this.thumb(s),
       h('div', { class: 'card-main' },
-        h('div', { class: 'card-title', text: `Storia del ${fmt.dateTime(s.takenAt)}` }),
+        h('div', { class: 'card-title', text: t('storyOf', { date: fmt.dateTime(s.takenAt) }) }),
         h('div', { class: `status ${s.status}`, text: statusText }),
         h('div', { class: 'muted small', text: meta.join(' · ') })),
       action
@@ -262,16 +259,15 @@
           disabled: running,
           onclick: (e) => { e.stopPropagation(); this.openAnalysis(s.pk, canFetch); },
         }, action)
-        : h('span', { class: 'muted small', text: 'non analizzata' }));
-      return card;
+        : h('span', { class: 'muted small', text: t('notAnalyzed') }));
     }
 
-    // ---------------------------------------------------------------- analisi
+    // ---------------------------------------------------------------- analysis
     openAnalysis(pk, fetch) {
       const running = this.job && !this.job.finished;
       if (fetch && running && this.job.pk !== pk) {
         this.view = 'stories';
-        this.storiesNotice = 'Sto già analizzando un\'altra storia.';
+        this.storiesNotice = t('busy');
         this.render();
         return;
       }
@@ -305,13 +301,13 @@
             this.updateProgress();
           },
           onWait: (sec, attempt, max) => {
-            job.wait = `Instagram chiede di rallentare. Riprovo tra ${sec} s (${attempt}/${max}).`;
+            job.wait = t('waitNotice', { sec, attempt, max });
             this.updateProgress();
           },
         });
         if (owner === this.owner) this.account = await SI.storage.saveViewers(owner, story || { pk }, res.viewers, res.total);
       } catch (e) {
-        job.error = e && e.name === 'AbortError' ? 'Annullato. I dati salvati non sono cambiati.' : errMsg(e);
+        job.error = e && e.name === 'AbortError' ? t('cancelled') : errMsg(e);
       } finally {
         job.finished = true;
         if (this.view === 'stories' || (this.view === 'analysis' && this.analysis.pk === pk)) this.render();
@@ -322,9 +318,7 @@
       const r = this.progressRefs;
       const job = this.job;
       if (!r || !job || r.pk !== job.pk) return;
-      r.text.textContent = job.total
-        ? `${job.n} di ${job.total}`
-        : `${job.n}`;
+      r.text.textContent = job.total ? t('progress', { n: job.n, total: job.total }) : String(job.n);
       r.bar.style.width = job.total ? `${Math.min(100, Math.round((job.n / job.total) * 100))}%` : (job.n ? '50%' : '5%');
       r.wait.textContent = job.wait || '';
       r.wait.hidden = !job.wait;
@@ -334,21 +328,21 @@
       const pk = this.analysis.pk;
       const story = this.findStory(pk);
       const job = this.job && this.job.pk === pk ? this.job : null;
-      const canFetch = !!story && story.status !== 'archivio';
+      const canFetch = !!story && story.status !== 'archived';
 
       this.body.append(h('div', { class: 'toolbar' },
-        h('button', { class: 'btn ghost', onclick: () => this.go('stories') }, icon('back', 16), 'Storie'),
-        story ? h('div', { class: 'muted small', text: `Storia del ${fmt.dateTime(story.takenAt)}` }) : null));
+        h('button', { class: 'btn ghost', onclick: () => this.go('stories') }, icon('back', 16), t('tabStories')),
+        story ? h('div', { class: 'muted small', text: t('storyOf', { date: fmt.dateTime(story.takenAt) }) }) : null));
 
       if (job && !job.finished) {
-        const text = h('div', { class: 'progress-text' });
+        const text = h('div');
         const bar = h('span');
         const wait = h('div', { class: 'notice warn', hidden: true });
         this.body.append(h('div', { class: 'progress-box' },
           text,
           h('div', { class: 'progress', role: 'progressbar' }, bar),
           wait,
-                    h('div', {}, h('button', { class: 'btn', onclick: () => job.controller.abort() }, 'Annulla'))));
+          h('div', {}, h('button', { class: 'btn', onclick: () => job.controller.abort() }, t('cancel')))));
         this.progressRefs = { pk, text, bar, wait };
         this.updateProgress();
         return;
@@ -356,17 +350,15 @@
 
       if (job && job.error) {
         this.body.append(SI.ui.notice('error', job.error,
-          canFetch ? h('button', { class: 'btn small', onclick: () => this.openAnalysis(pk, true) }, 'Riprova') : null));
+          canFetch ? h('button', { class: 'btn small', onclick: () => this.openAnalysis(pk, true) }, t('retry')) : null));
       }
 
       const viewers = SI.storage.viewersOf(this.account, pk);
       if (!viewers.length) {
-        this.body.append(SI.ui.emptyState(canFetch
-          ? 'Ancora nessun visualizzatore.'
-          : 'Non l\'avevi analizzata, e ormai Instagram non mostra più chi l\'ha vista.'));
+        this.body.append(SI.ui.emptyState(canFetch ? t('noViewersYet') : t('tooLate')));
         if (canFetch && !(job && job.error)) {
           this.body.append(h('div', { style: { textAlign: 'center' } },
-            h('button', { class: 'btn primary', onclick: () => this.openAnalysis(pk, true) }, 'Analizza')));
+            h('button', { class: 'btn primary', onclick: () => this.openAnalysis(pk, true) }, t('analyze'))));
         }
         return;
       }
@@ -375,11 +367,11 @@
       const res = SI.analysis.groups(viewers);
       this.analysisRes = res;
 
-      const info = [h('strong', { text: String(viewers.length) }), ' visualizzatori'];
-      if (saved.totalReported && saved.totalReported > viewers.length) info.push(` su ${saved.totalReported}`);
+      const info = [h('strong', { text: String(viewers.length) }), ` ${t('viewers', { n: viewers.length })}`];
+      if (saved.totalReported && saved.totalReported > viewers.length) info.push(t('outOf', { total: saved.totalReported }));
       this.body.append(h('div', { class: 'summary' },
         h('span', {}, info),
-        canFetch ? h('button', { class: 'btn ghost small', onclick: () => this.openAnalysis(pk, true) }, icon('refresh', 14), 'Aggiorna') : null));
+        canFetch ? h('button', { class: 'btn ghost small', onclick: () => this.openAnalysis(pk, true) }, icon('refresh', 14), t('update')) : null));
 
       const seg = h('div', { class: 'seg', role: 'tablist' });
       for (const g of GROUPS) {
@@ -388,26 +380,20 @@
           class: on ? 'on' : '',
           role: 'tab',
           'aria-selected': String(on),
-          title: g.title,
           onclick: () => { this.analysis.tab = g.id; this.render(); },
-        }, g.short, h('span', { class: 'seg-count', text: String(res[g.id].length) })));
+        }, t(g.id), h('span', { class: 'seg-count', text: String(res[g.id].length) })));
       }
       const group = GROUPS.find((g) => g.id === this.analysis.tab) || GROUPS[0];
 
       this.listEl = h('div', { class: 'list' });
       this.body.append(
         seg,
-        h('div', { class: 'group-desc', text: group.description }),
+        h('div', { class: 'group-desc', text: t(`${group.id}Desc`) }),
         h('div', { class: 'tools' },
           SI.ui.searchBox(this.analysis.query, (v) => { this.analysis.query = v; this.renderAnalysisList(); }),
           SI.ui.csvButton(() => this.exportAnalysis(story, group))),
         this.listEl);
-      if (res.unknown.length) {
-        const n = res.unknown.length;
-        this.body.append(SI.ui.notice('info', n === 1
-          ? '1 persona non è in nessun gruppo: Instagram non dice se vi seguite.'
-          : `${n} persone non sono in nessun gruppo: Instagram non dice se vi seguite.`));
-      }
+      if (res.unknown.length) this.body.append(SI.ui.notice('info', t('unknown', { n: res.unknown.length })));
       this.renderAnalysisList();
     }
 
@@ -422,14 +408,14 @@
       const users = this.visibleAnalysisUsers();
       clear(this.listEl);
       if (!users.length) {
-        this.listEl.append(SI.ui.emptyState(this.analysis.query ? 'Nessun risultato.' : 'Nessuno.'));
+        this.listEl.append(SI.ui.emptyState(this.analysis.query ? t('noResults') : t('nobody')));
         return;
       }
       SI.ui.appendRows(this.listEl, users, (u) => SI.ui.userRow(u));
     }
 
     exportAnalysis(story, group) {
-      const when = story ? fmt.fileDate(story.takenAt) : 'storia';
+      const when = story ? fmt.fileDate(story.takenAt) : 'story';
       SI.csv.download(`story-viewers_${when}_${group.id}.csv`, SI.csv.toCsv(SI.ui.USER_COLUMNS, this.visibleAnalysisUsers()));
     }
   }

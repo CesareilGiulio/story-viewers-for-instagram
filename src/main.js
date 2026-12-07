@@ -1,6 +1,4 @@
-/*
- * Story Viewers — avvio.
- */
+// Entry point: adds the button and panel to the top frame.
 (function (SI) {
   'use strict';
 
@@ -9,7 +7,7 @@
   const HOST_ID = 'story-insights-host';
 
   function start() {
-    // dopo un aggiornamento dell'estensione resta il pannello della versione precedente: lo tolgo
+    // after an extension reload the old version's panel is still in the page
     const old = document.getElementById(HOST_ID);
     if (old) old.remove();
 
