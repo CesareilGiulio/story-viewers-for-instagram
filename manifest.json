@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "Story Viewers & Followers Check for Instagram",
+  "short_name": "Story Viewers",
+  "version": "1.0.0",
+  "description": "Chi ha visto le tue storie Instagram e chi di loro non ti segue, non ricambia o non segui. Storico ed export CSV.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": ["storage", "unlimitedStorage"],
+  "content_scripts": [
+    {
+      "matches": ["https://www.instagram.com/*"],
+      "js": [
+        "src/config.js",
+        "src/util/http.js",
+        "src/util/csv.js",
+        "src/api.js",
+        "src/analysis.js",
+        "src/storage.js",
+        "src/ui/dom.js",
+        "src/ui/styles.js",
+        "src/ui/components.js",
+        "src/ui/history.js",
+        "src/ui/panel.js",
+        "src/main.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}

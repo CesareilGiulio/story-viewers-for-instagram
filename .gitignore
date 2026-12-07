@@ -1,0 +1,12 @@
+# esportazioni e report generati usando l'estensione: possono contenere dati personali
+*.csv
+story-viewers-endpoint-*.json
+story-insights-endpoint-*.json
+
+# pacchetti per gli store
+*.zip
+*.crx
+*.pem
+
+.DS_Store
+Thumbs.db
