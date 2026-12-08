@@ -22,7 +22,7 @@ Developer mode has to stay on, or the browser disables the extension. Opera may 
 
 ## Use
 
-The button opens a panel with three tabs.
+The button opens a panel with two tabs.
 
 **Stories** lists your stories:
 
@@ -30,17 +30,15 @@ The button opens a panel with three tabs.
 - the ones that expired less than 48 hours ago, which Instagram still shows viewers for;
 - older ones, if you analyzed them in time.
 
-Click **Analyze** on a story to download all of its viewers. You can stop it with **Cancel**. When it's done, the viewers are split into three groups:
+Click **Analyze** on a story to download all of its viewers. You can stop it with **Cancel**. When it's done you get the full list under **All**, plus three groups:
 
-- **Don't follow you**: saw the story but don't follow you;
-- **Don't follow back**: you follow them, they don't follow you;
+- **Not followers**: saw the story but don't follow you;
+- **No follow-back**: you follow them, they don't follow you;
 - **You don't follow**: they follow you, you don't follow them.
 
 Each list can be searched by username or name and exported to CSV.
 
 Analyzing the same story again adds new viewers to the ones already saved.
-
-**Viewers** lists every story you've analyzed with everyone who saw it. Click a story to expand it. Type a name in the search box to see which of your stories that person watched; the CSV export includes the story date.
 
 **History** combines every story you've analyzed and shows how many each person saw, e.g. 3/4. That's where you see who watches all the time.
 
@@ -103,7 +101,7 @@ src/api.js           every call to Instagram
 src/analysis.js      groups and counts
 src/storage.js       history
 src/util/            HTTP requests, CSV
-src/ui/              panel and its tabs
+src/ui/              panel
 src/main.js          entry point
 tools/               recorder and endpoint notes, not loaded by the extension
 ```

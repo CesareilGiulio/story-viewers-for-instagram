@@ -3,7 +3,9 @@
 (function (SI) {
   'use strict';
 
+  // 'all' also includes viewers whose follow status Instagram didn't return
   const GROUPS = Object.freeze([
+    { id: 'all', test: () => true, everyone: true },
     { id: 'notFollowingYou', test: (v) => !v.followedBy },
     { id: 'notFollowingBack', test: (v) => v.following && !v.followedBy },
     { id: 'youDontFollow', test: (v) => v.followedBy && !v.following },
@@ -11,11 +13,11 @@
 
   const hasFriendship = (v) => typeof v.following === 'boolean' && typeof v.followedBy === 'boolean';
 
-  // { notFollowingYou: [...], notFollowingBack: [...], youDontFollow: [...], unknown: [...] }
+  // { all: [...], notFollowingYou: [...], notFollowingBack: [...], youDontFollow: [...], unknown: [...] }
   function groups(viewers) {
     const known = viewers.filter(hasFriendship);
     const res = { unknown: viewers.filter((v) => !hasFriendship(v)) };
-    for (const g of GROUPS) res[g.id] = known.filter(g.test);
+    for (const g of GROUPS) res[g.id] = (g.everyone ? viewers : known).filter(g.test);
     return res;
   }
 
