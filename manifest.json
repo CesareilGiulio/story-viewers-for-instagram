@@ -32,6 +32,7 @@
         "src/ui/styles.js",
         "src/ui/components.js",
         "src/ui/history.js",
+        "src/ui/viewers.js",
         "src/ui/panel.js",
         "src/main.js"
       ],

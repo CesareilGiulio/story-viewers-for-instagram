@@ -22,7 +22,7 @@ Developer mode has to stay on, or the browser disables the extension. Opera may 
 
 ## Use
 
-The button opens a panel with two tabs.
+The button opens a panel with three tabs.
 
 **Stories** lists your stories:
 
@@ -39,6 +39,8 @@ Click **Analyze** on a story to download all of its viewers. You can stop it wit
 Each list can be searched by username or name and exported to CSV.
 
 Analyzing the same story again adds new viewers to the ones already saved.
+
+**Viewers** lists every story you've analyzed with everyone who saw it. Click a story to expand it. Type a name in the search box to see which of your stories that person watched; the CSV export includes the story date.
 
 **History** combines every story you've analyzed and shows how many each person saw, e.g. 3/4. That's where you see who watches all the time.
 
@@ -101,7 +103,7 @@ src/api.js           every call to Instagram
 src/analysis.js      groups and counts
 src/storage.js       history
 src/util/            HTTP requests, CSV
-src/ui/              panel
+src/ui/              panel and its tabs
 src/main.js          entry point
 tools/               recorder and endpoint notes, not loaded by the extension
 ```

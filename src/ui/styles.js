@@ -157,6 +157,14 @@ a { color: inherit; }
 .fname, .tags { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .more { padding: 10px 0; font-size: 12px; color: var(--muted); }
 
+/* viewers */
+.vgroup { border-bottom: 1px solid var(--line); }
+.vgroup > summary { cursor: pointer; padding: 10px 0; }
+.vgroup > summary:hover .vgroup-title { text-decoration: underline; }
+.vgroup-title { font-weight: 600; }
+.vgroup > .list { padding-left: 14px; }
+.vgroup > .list > .row:last-child { border-bottom: 0; }
+
 /* history */
 .freq { flex: none; font-size: 13px; color: var(--muted); }
 .danger-zone { margin-top: 16px; display: flex; justify-content: flex-end; }

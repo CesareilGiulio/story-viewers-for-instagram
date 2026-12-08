@@ -1,4 +1,4 @@
-// The floating button and the panel: story list, analysis view, history tab.
+// The floating button and the panel: story list, analysis view, viewers and history tabs.
 (function (SI) {
   'use strict';
 
@@ -46,19 +46,22 @@
       this.storiesLoading = false;
       this.storiesError = null;
       this.storiesNotice = null;
-      this.view = 'stories';       // 'stories' | 'analysis' | 'history'
+      this.view = 'stories';       // 'stories' | 'analysis' | 'viewers' | 'history'
       this.job = null;             // viewer download, running or just finished
       this.analysis = { pk: null, tab: GROUPS[0].id, query: '' };
       this.analysisRes = null;
       this.listEl = null;
       this.progressRefs = null;
       this.historyQuery = '';
+      this.viewersQuery = '';
+      this.viewersOpen = new Set(); // stories expanded in the viewers tab
       this.build();
     }
 
     build() {
       this.tabBtns = {
         stories: h('button', { class: 'tab', onclick: () => this.go('stories') }, t('tabStories')),
+        viewers: h('button', { class: 'tab', onclick: () => this.go('viewers') }, t('tabViewers')),
         history: h('button', { class: 'tab', onclick: () => this.go('history') }, t('tabHistory')),
       };
       this.body = h('div', { class: 'body' });
@@ -66,7 +69,7 @@
         h('header', { class: 'head' },
           h('div', { class: 'brand', text: 'Story Viewers' }),
           h('button', { class: 'icon-btn', title: t('close'), 'aria-label': t('closeLabel'), onclick: () => this.close() }, icon('close'))),
-        h('nav', { class: 'tabs' }, this.tabBtns.stories, this.tabBtns.history),
+        h('nav', { class: 'tabs' }, this.tabBtns.stories, this.tabBtns.viewers, this.tabBtns.history),
         this.body);
       this.fab = h('button', { class: 'fab', title: 'Story Viewers', 'aria-label': t('openPanel'), onclick: () => this.toggle() }, icon('eye', 20));
       this.wrap = h('div', { class: 'si-root', 'data-theme': pageIsDark() ? 'dark' : 'light' }, this.fab, this.panel);
@@ -106,6 +109,8 @@
         this.job = null;
         this.view = 'stories';
         this.historyQuery = '';
+        this.viewersQuery = '';
+        this.viewersOpen = new Set();
       }
       if (!(this.job && !this.job.finished)) {
         try {
@@ -132,12 +137,14 @@
 
     render() {
       if (!this.owner || !this.account) return;
-      this.tabBtns.stories.classList.toggle('on', this.view !== 'history');
+      this.tabBtns.stories.classList.toggle('on', this.view === 'stories' || this.view === 'analysis');
+      this.tabBtns.viewers.classList.toggle('on', this.view === 'viewers');
       this.tabBtns.history.classList.toggle('on', this.view === 'history');
       clear(this.body);
       this.progressRefs = null;
       try {
         if (this.view === 'history') SI.ui.renderHistory(this, this.body);
+        else if (this.view === 'viewers') SI.ui.renderViewers(this, this.body);
         else if (this.view === 'analysis') this.renderAnalysis();
         else this.renderStories();
       } catch (e) {

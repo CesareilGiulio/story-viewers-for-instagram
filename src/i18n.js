@@ -17,6 +17,7 @@
       storageReadError: "Couldn't read the history: {msg}",
 
       tabStories: 'Stories',
+      tabViewers: 'Viewers',
       tabHistory: 'History',
       close: 'Close (Esc)',
       closeLabel: 'Close',
@@ -87,6 +88,13 @@
       clearFailed: "Couldn't clear the history: {msg}",
       historyFile: 'history',
 
+      viewersEmpty: 'Nothing yet. Analyze a story and its viewers show up here.',
+      viewersDesc: 'Everyone who saw each story you analyzed. Search to see which stories someone watched.',
+      foundIn_one: 'Found in {n} of {total} stories',
+      foundIn_other: 'Found in {n} of {total} stories',
+      viewersFile: 'viewers',
+
+      colStory: 'story',
       colUsername: 'username',
       colName: 'name',
       colProfile: 'profile',
@@ -123,6 +131,7 @@
       storageReadError: 'Non riesco a leggere lo storico: {msg}',
 
       tabStories: 'Storie',
+      tabViewers: 'Visualizzatori',
       tabHistory: 'Storico',
       close: 'Chiudi (Esc)',
       closeLabel: 'Chiudi',
@@ -193,6 +202,13 @@
       clearFailed: 'Non sono riuscito a cancellare: {msg}',
       historyFile: 'storico',
 
+      viewersEmpty: "Vuoto. Analizza una storia e qui compare chi l'ha vista.",
+      viewersDesc: 'Chi ha visto ogni storia analizzata. Cerca qualcuno per vedere quali storie ha guardato.',
+      foundIn_one: 'Trovato in {n} storia su {total}',
+      foundIn_other: 'Trovato in {n} storie su {total}',
+      viewersFile: 'visualizzatori',
+
+      colStory: 'storia',
       colUsername: 'username',
       colName: 'nome',
       colProfile: 'profilo',
