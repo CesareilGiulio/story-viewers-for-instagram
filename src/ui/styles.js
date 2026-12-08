@@ -158,7 +158,21 @@ a { color: inherit; }
 .more { padding: 10px 0; font-size: 12px; color: var(--muted); }
 
 /* history */
-.freq { flex: none; font-size: 13px; color: var(--muted); }
+.freq { flex: none; font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 2px; }
+.freq svg { transition: transform .15s; }
+.person.open .freq svg { transform: rotate(90deg); }
+.row.clickable { cursor: pointer; }
+.row.clickable:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.person .row { border-bottom: 0; }
+.person { border-bottom: 1px solid var(--line); }
+.person:last-child { border-bottom: 0; }
+.seen-list { display: none; flex-direction: column; padding: 0 0 8px 46px; }
+.person.open .seen-list { display: flex; }
+.seen-item {
+  border: 0; background: transparent; text-align: left; cursor: pointer;
+  padding: 3px 0; font-size: 12px; color: var(--fg);
+}
+.seen-item:hover { text-decoration: underline; }
 .danger-zone { margin-top: 16px; display: flex; justify-content: flex-end; }
 `;
 })(globalThis.StoryInsights = globalThis.StoryInsights || {});

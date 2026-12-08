@@ -40,7 +40,7 @@ Each list can be searched by username or name and exported to CSV.
 
 Analyzing the same story again adds new viewers to the ones already saved.
 
-**History** combines every story you've analyzed and shows how many each person saw, e.g. 3/4. That's where you see who watches all the time.
+**History** combines every story you've analyzed and shows how many each person saw, e.g. 3/4. That's where you see who watches all the time. Click a person to see which stories they saw (and liked); click one of those to open it. Search works here too, so you can look up one person across all your stories.
 
 Instagram only shows viewers for 48 hours after posting. If you want to keep them, analyze the story within that time.
 

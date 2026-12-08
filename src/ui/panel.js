@@ -53,6 +53,7 @@
       this.listEl = null;
       this.progressRefs = null;
       this.historyQuery = '';
+      this.historyOpen = new Set(); // people expanded in the history tab
       this.build();
     }
 
@@ -106,6 +107,7 @@
         this.job = null;
         this.view = 'stories';
         this.historyQuery = '';
+        this.historyOpen = new Set();
       }
       if (!(this.job && !this.job.finished)) {
         try {

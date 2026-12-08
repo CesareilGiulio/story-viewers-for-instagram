@@ -21,18 +21,23 @@
     return res;
   }
 
-  // For each person, in how many saved stories they appear.
-  // Returns { storyCount, rows: [{ user, count, likes, lastSeenAt }] }, most frequent first.
+  // For each person, which saved stories they saw.
+  // Returns { storyCount, rows: [{ user, count, likes, lastSeenAt, seen: [{ pk, takenAt, liked }] }] },
+  // most frequent first; `seen` is newest first.
   function frequency(account) {
-    const stories = Object.values(account.stories).filter((s) => (s.viewerPks || []).length);
+    const stories = Object.values(account.stories)
+      .filter((s) => (s.viewerPks || []).length)
+      .sort((a, b) => b.takenAt - a.takenAt);
     const counts = new Map();
     for (const s of stories) {
       const likes = new Set(s.likes || []);
       for (const pk of s.viewerPks) {
-        const c = counts.get(pk) || { count: 0, likes: 0, lastSeenAt: 0 };
+        const c = counts.get(pk) || { count: 0, likes: 0, lastSeenAt: 0, seen: [] };
+        const liked = likes.has(pk);
         c.count++;
-        if (likes.has(pk)) c.likes++;
+        if (liked) c.likes++;
         c.lastSeenAt = Math.max(c.lastSeenAt, s.takenAt);
+        c.seen.push({ pk: s.pk, takenAt: s.takenAt, liked });
         counts.set(pk, c);
       }
     }
